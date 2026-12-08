@@ -1,0 +1,50 @@
+/* Pantalla del login de aplicación (/aplicacion/login). */
+
+.login-container.app-login {
+    width: 520px;
+}
+
+.app-login-sub {
+    margin-top: -10px;
+    color: #555;
+    font-size: 14px;
+    text-align: center;
+}
+
+.app-login-estado {
+    font-weight: bold;
+    text-align: center;
+}
+
+.app-login-pasos {
+    padding-left: 22px;
+    font-size: 14px;
+}
+
+.app-login-pasos li {
+    margin-bottom: 8px;
+    line-height: 1.35;
+}
+
+.app-login-pasos .endpoint {
+    display: block;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    color: #555;
+}
+
+.app-login-pasos .ok {
+    color: #1b7f3a;
+}
+
+.app-login-pasos .falla {
+    color: #b3261e;
+}
+
+.app-login-resumen {
+    background: #f4f0f7;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 12px 0;
+    font-size: 14px;
+}

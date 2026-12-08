@@ -1,23 +1,5 @@
-"""Parte de Karen (front): el front se autentica como APLICACIÓN registrada y conserva esa sesión.
-
-Archivo nuevo: no cambia cliente.py, protocolo.py ni almacen_llaves.py; solo los reutiliza.
-
-Flujo (el mismo que verifica el backend en verificador_aplicaciones.verificar):
-  1. Lee la identidad de la aplicación (id_pub + llave) del almacén local de aplicaciones.
-  2. Pide /api/autenticacion/configuracion/ y, si el modo es reto, /api/aplicaciones/reto/.
-  3. Genera un codigo_verificacion NUEVO y lo mete dentro del login cifrado (y firmado en modo HMAC).
-  4. POST /api/aplicaciones/login/ -> el backend llama a verificar(id_aplicacion, codigo_verificacion);
-     si es válido entrega una sesión de 4 horas cifrada con la llave de la aplicación.
-  5. Las peticiones van cifradas con la llave de sesión a /api/comunicacion/ (las abre el módulo de Luis).
-  6. Reintegración: si la sesión está por vencer o el backend responde 401, vuelve a iniciar sesión
-     con un código nuevo (el backend lo verifica otra vez).
-
-Configuración (.env del front):
-  APLICACION_ID   id_pub de la aplicación que registró el máster.
-  IOT_CLIENTE_DIR (opcional) carpeta del almacén; la identidad se busca en IOT_CLIENTE_DIR/aplicacion.
-                  Sin ella se usa <front>/privado_aplicaciones_iot2 (copia de la carpeta del backend).
-"""
 import hashlib
+import logging
 import hmac
 import json
 import os
@@ -32,11 +14,13 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from .endpoints import CONFIGURACION, ENDPOINTS_LOGIN, ruta_para
 from .almacen_llaves import AlmacenLlaves
 from .cifrado import decodificar
 from .protocolo import Protocolo
 
 TIPO = 'aplicacion'
+registro = logging.getLogger('consumo_backend')
 # Debe coincidir con seguridad/codigo_aplicacion.py del backend.
 VERSION_CODIGO = 'IoT-Hogar/codigo-aplicacion/v1'
 
@@ -103,22 +87,26 @@ class SesionAplicacion:
         self._hilo = None
         self.ultimo_error = None
 
-    # --- HTTP ------------------------------------------------------------------------------------
-    def _http(self, ruta, datos=None):
+    # HTTP
+    def _http(self, ruta, datos=None, metodo='POST'):
         """Devuelve (estado_http, cuerpo); conserva el código para distinguir el 401."""
         cuerpo = Protocolo.json(datos) if datos is not None else None
-        req = Request(self.direccion + ruta, data=cuerpo, headers={'Content-Type': 'application/json'})
+        metodo = metodo if cuerpo is not None else 'GET'
+        req = Request(self.direccion + ruta, data=cuerpo, method=metodo,
+                      headers={'Content-Type': 'application/json'})
         try:
             with urlopen(req, timeout=self.timeout) as respuesta:
+                registro.info('→ backend %s %s [aplicación] %s', metodo, ruta, respuesta.status)
                 return respuesta.status, json.load(respuesta)
         except HTTPError as error:
+            registro.info('→ backend %s %s [aplicación] %s', metodo, ruta, error.code)
             try:
                 detalle = json.load(error).get('detail')
             except (ValueError, AttributeError):
                 detalle = None
             return error.code, detalle if isinstance(detalle, str) else 'El backend rechazó la solicitud.'
 
-    # --- Sesión ----------------------------------------------------------------------------------
+    # Sesión
     def _identidad(self):
         if not self.id_aplicacion:
             raise ValueError('Falta APLICACION_ID (id_pub de la aplicación registrada).')
@@ -133,17 +121,17 @@ class SesionAplicacion:
             self._sesion = None
             try:
                 identidad = self._identidad()
-                estado, config = self._http('/api/autenticacion/configuracion/')
+                estado, config = self._http(CONFIGURACION)
                 if estado != 200:
                     return self._fallo(config)
                 reto = None
                 if config['metodo'] == 'reto':
-                    estado, reto = self._http('/api/aplicaciones/reto/', {'id_cliente': identidad['id_cliente']})
+                    estado, reto = self._http(ENDPOINTS_LOGIN[TIPO]['reto'], {'id_cliente': identidad['id_cliente']})
                     if estado != 200:
                         return self._fallo(reto)
                 codigo = generar_codigo(decodificar(identidad['llave']), identidad['id_cliente'])
                 paquete = ProtocoloAplicacion.login_aplicacion(identidad, config, codigo, reto)
-                estado, respuesta = self._http('/api/aplicaciones/login/', paquete)
+                estado, respuesta = self._http(ENDPOINTS_LOGIN[TIPO]['login'], paquete)
                 if estado != 200:
                     return self._fallo(respuesta)
                 self._sesion = ProtocoloAplicacion.descifrar_sesion(respuesta, identidad, TIPO)
@@ -178,7 +166,9 @@ class SesionAplicacion:
                 return False, detalle
             try:
                 paquete, contador = ProtocoloAplicacion.construir_peticion(self._sesion, accion, datos)
-                estado, respuesta = self._http('/api/comunicacion/', paquete)
+                # Endpoint propio de la acción (p. ej. sesion_actual -> /api/sesiones/actual).
+                metodo, ruta = ruta_para(accion, TIPO, datos)
+                estado, respuesta = self._http(ruta, paquete, metodo)
                 if estado == 401 and _reintentar:
                     # El backend cerró o venció la sesión: se reintegra (código nuevo) y repite una vez.
                     ok, detalle = self.iniciar()

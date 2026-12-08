@@ -1,0 +1,125 @@
+{% extends "componentes/base.html" %}
+
+{% block titulo %}
+Monitoreo | Sistema IoT
+{% endblock %}
+
+{% block estilos %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/monitoreo.css') }}">
+{% endblock %}
+
+{% block contenido %}
+    <section class="welcome">
+        <div>
+            <span class="eyebrow">MONITOREO</span>
+            <h2>Lecturas de los dispositivos</h2>
+            <p>
+                Última lectura de cada dispositivo y consultas de historial, resumen,
+                alertas y consumo. Los cálculos los hace el backend general.
+            </p>
+        </div>
+    </section>
+
+    <!-- Última lectura: GET /api/monitoreo -->
+    <section class="panel-card management-panel">
+        <div class="management-header">
+            <div>
+                <h2>Última lectura por dispositivo</h2>
+                <p id="textoMonitoreo">Cargando lecturas…</p>
+            </div>
+            <button type="button" class="secondary-button" id="recargarMonitoreo">Actualizar</button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Dispositivo</th>
+                        <th>Tipo</th>
+                        <th>ID público</th>
+                        <th>Generada</th>
+                        <th>Valores</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaMonitoreo"></tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Consultas: POST /api/mediciones/<id>/<consulta> -->
+    <section class="panel-card management-panel" id="mediciones">
+        <div class="management-header">
+            <div>
+                <h2>Mediciones de un dispositivo</h2>
+                <p>Elige el dispositivo, el periodo y la consulta.</p>
+            </div>
+        </div>
+
+        <form id="formMediciones" class="mediciones-form">
+            <div class="mediciones-campos">
+                <div>
+                    <label for="dispositivoId">ID público del dispositivo</label>
+                    <input type="number" id="dispositivoId" min="1" max="4294967295" required
+                           list="listaDispositivos" placeholder="Ej. 1234567890">
+                    <datalist id="listaDispositivos"></datalist>
+                </div>
+                <div>
+                    <label for="desde">Desde (opcional)</label>
+                    <input type="datetime-local" id="desde">
+                </div>
+                <div>
+                    <label for="hasta">Hasta (opcional)</label>
+                    <input type="datetime-local" id="hasta">
+                </div>
+                <div>
+                    <label for="limite">Máximo de lecturas</label>
+                    <input type="number" id="limite" min="1" max="1000" value="100">
+                </div>
+            </div>
+
+            <div class="mediciones-pestanas" role="tablist">
+                <button type="button" class="tab-consulta activa" data-consulta="historial">Historial</button>
+                <button type="button" class="tab-consulta" data-consulta="resumen">Resumen</button>
+                <button type="button" class="tab-consulta" data-consulta="alertas" id="pestanaAlertas">Alertas</button>
+                <button type="button" class="tab-consulta" data-consulta="consumo">Consumo</button>
+            </div>
+
+            <div class="mediciones-campos">
+                <div data-para="resumen alertas consumo" hidden>
+                    <label for="campo">Campo del payload</label>
+                    <input type="text" id="campo" maxlength="50" placeholder="Ej. temperatura">
+                </div>
+                <div data-para="alertas" hidden>
+                    <label for="minimo">Mínimo</label>
+                    <input type="number" id="minimo" step="any">
+                </div>
+                <div data-para="alertas" hidden>
+                    <label for="maximo">Máximo</label>
+                    <input type="number" id="maximo" step="any">
+                </div>
+                <div data-para="consumo" hidden>
+                    <label for="modo">Modo</label>
+                    <select id="modo">
+                        <option value="intervalos">Intervalos (suma las energías)</option>
+                        <option value="contador">Contador (última − primera)</option>
+                    </select>
+                </div>
+                <div data-para="consumo" hidden>
+                    <label for="factor">Factor (opcional)</label>
+                    <input type="number" id="factor" min="0" step="any" placeholder="Ej. costo por kWh">
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="primary-button" id="botonConsultar">Consultar</button>
+            </div>
+        </form>
+
+        <div id="resultadoMediciones" class="mediciones-resultado" aria-live="polite"></div>
+    </section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/monitoreo.js') }}"></script>
+{% endblock %}

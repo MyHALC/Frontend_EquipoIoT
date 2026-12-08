@@ -24,6 +24,7 @@ app = Flask(__name__, static_folder="static", template_folder="templates")
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+                  TEMPLATES_AUTO_RELOAD=True,
                   MAX_CONTENT_LENGTH=3 * 1024 * 1024)  # Foto de 2 MB + formulario.
 
 servicio = BackendService()
@@ -383,12 +384,165 @@ def imagen_perfil():
     return Response(base64.b64decode(foto["contenido"]), mimetype=foto["tipo"])
 
 
+# Resumen general (datos reales desde el backend cifrado)
+
+def _comunicar_seguro(accion, datos=None):
+    ok, resultado = servicio.comunicar(token_actual(), accion, datos)
+    if ok:
+        return resultado
+    if isinstance(resultado, str) and resultado in SESION_VENCIDA:
+        cerrar_sesion_local()
+        raise ErrorBackend("Tu sesión terminó. Inicia sesión de nuevo.", 401)
+    return None
+
+
+def _evaluar_alertas_reales(dispositivos, lecturas):
+    alertas = []
+    vistos = set()
+
+    for lec in lecturas:
+        id_pub = lec.get("id_pub_dispositivo")
+        nombre = lec.get("nombre") or f"Dispositivo {id_pub}"
+        tipo = lec.get("tipo_disp") or "Sensor"
+        payload = lec.get("payload") if isinstance(lec.get("payload"), dict) else {}
+
+        for clave, valor in payload.items():
+            clave_l = str(clave).lower()
+            if isinstance(valor, bool):
+                if valor and clave_l in ("alerta", "alarma", "falla", "critico", "emergencia"):
+                    alertas.append({
+                        "titulo": f"Alerta activa ({clave})",
+                        "detalle": f"{nombre} · {tipo}",
+                        "nivel": "Alta",
+                        "clase": "danger",
+                    })
+                continue
+            if not isinstance(valor, (int, float)):
+                continue
+            if clave_l in ("temperatura", "temp"):
+                if valor > 35:
+                    alertas.append({
+                        "titulo": "Temperatura elevada",
+                        "detalle": f"{nombre} · {valor:g} °C",
+                        "nivel": "Alta",
+                        "clase": "danger",
+                    })
+                elif valor < 5:
+                    alertas.append({
+                        "titulo": "Temperatura baja",
+                        "detalle": f"{nombre} · {valor:g} °C",
+                        "nivel": "Media",
+                        "clase": "warning",
+                    })
+            elif clave_l in ("humedad", "humidity"):
+                if valor < 25:
+                    alertas.append({
+                        "titulo": "Humedad baja",
+                        "detalle": f"{nombre} · {valor:g} %",
+                        "nivel": "Media",
+                        "clase": "warning",
+                    })
+                elif valor > 85:
+                    alertas.append({
+                        "titulo": "Humedad elevada",
+                        "detalle": f"{nombre} · {valor:g} %",
+                        "nivel": "Media",
+                        "clase": "warning",
+                    })
+            elif clave_l in ("bateria", "battery") and valor < 20:
+                alertas.append({
+                    "titulo": "Batería baja",
+                    "detalle": f"{nombre} · {valor:g} %",
+                    "nivel": "Alta",
+                    "clase": "danger",
+                })
+
+    for disp in dispositivos:
+        id_pub = disp.get("id_pub") or disp.get("id_pub_dispositivo")
+        if id_pub in vistos:
+            continue
+        vistos.add(id_pub)
+        if not disp.get("activo"):
+            nombre = disp.get("nombre") or f"Dispositivo {id_pub}"
+            alertas.append({
+                "titulo": "Dispositivo inactivo",
+                "detalle": f"{nombre} · ID {id_pub}",
+                "nivel": "Alta",
+                "clase": "danger",
+            })
+
+    return alertas
+
+
+def resumen_general_vista():
+    rol = session.get("rol")
+    consumo = _comunicar_seguro("consumo_info_disp", {"solo_ultimo": True, "limite": 100})
+    lecturas = consumo.get("datos", []) if isinstance(consumo, dict) else []
+
+    if rol == "master":
+        dispositivos = _comunicar_seguro("dispositivos") or []
+        usuarios = _comunicar_seguro("usuarios") or []
+        admins = _comunicar_seguro("administradores", {"limite": 100}) or []
+        cuentas_titulo = "Cuentas registradas"
+        cuentas_total = len(usuarios) + len(admins)
+        cuentas_subtitulo = f"{len(usuarios)} usuarios · {len(admins)} administradores"
+        disp_subtitulo = "Total en el sistema"
+    elif rol == "administrador":
+        dispositivos = _comunicar_seguro("dispositivos_por_admin", {"id_pub_administrador": session.get("id_pub")}) or []
+        ids_propios = {d.get("id_pub") for d in dispositivos}
+        lecturas = [l for l in lecturas if l.get("id_pub_dispositivo") in ids_propios]
+        usuarios = _comunicar_seguro("usuarios") or []
+        cuentas_titulo = "Cuentas registradas"
+        cuentas_total = len(usuarios)
+        cuentas_subtitulo = "Usuarios registrados"
+        disp_subtitulo = "Dispositivos administrados"
+    else:
+        dispositivos = [
+            {
+                "id_pub": l.get("id_pub_dispositivo"),
+                "nombre": l.get("nombre"),
+                "tipo_disp": l.get("tipo_disp"),
+                "activo": l.get("activo"),
+            }
+            for l in lecturas
+        ]
+        cuentas_titulo = "Lecturas recientes"
+        cuentas_total = len(lecturas)
+        cuentas_subtitulo = "Sensores con datos en MongoDB"
+        disp_subtitulo = "Dispositivos asignados con lectura"
+
+    total_disp = len(dispositivos)
+    activos = sum(1 for d in dispositivos if d.get("activo"))
+    inactivos = total_disp - activos
+    porcentaje = round((activos * 100) / total_disp) if total_disp > 0 else 0
+    alertas = _evaluar_alertas_reales(dispositivos, lecturas)
+
+    return {
+        "total_dispositivos": f"{total_disp:02d}",
+        "dispositivos_activos": f"{activos:02d}",
+        "dispositivos_inactivos": f"{inactivos:02d}",
+        "porcentaje_activos": porcentaje,
+        "disp_subtitulo": disp_subtitulo,
+        "alertas_total": f"{len(alertas):02d}",
+        "alertas_lista": alertas[:5],
+        "cuentas_titulo": cuentas_titulo,
+        "cuentas_total": f"{cuentas_total:02d}",
+        "cuentas_subtitulo": cuentas_subtitulo,
+    }
+
+
+@app.get("/api/resumen-general")
+@requiere(*TODOS)
+def api_resumen_general():
+    return jsonify(resumen_general_vista())
+
+
 # Páginas
 
 @app.get("/master")
 @requiere("master")
 def panel_maestro():
-    return render_template("vistaResumenGeneral/master.html")
+    return render_template("vistaResumenGeneral/master.html", resumen=resumen_general_vista())
 
 
 @app.get("/master/administradores")
@@ -412,7 +566,7 @@ def gestion_dispositivos():
 @app.get("/admin")
 @requiere("administrador")
 def panel_administrador():
-    return render_template("vistaResumenGeneral/admin.html")
+    return render_template("vistaResumenGeneral/admin.html", resumen=resumen_general_vista())
 
 
 @app.get("/admin/usuarios")
@@ -430,7 +584,7 @@ def administracion_dispositivos():
 @app.get("/usuario")
 @requiere("usuario")
 def panel_usuario():
-    return render_template("vistaResumenGeneral/usuario.html")
+    return render_template("vistaResumenGeneral/usuario.html", resumen=resumen_general_vista())
 
 
 @app.get("/perfil")

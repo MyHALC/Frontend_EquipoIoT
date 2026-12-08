@@ -323,15 +323,17 @@ def consultar_perfil():
 @app.patch("/api/perfil")
 @requiere(*TODOS)
 def actualizar_perfil():
-    if session.get("rol") not in ROLES_ADMIN:
-        return jsonify({"detail": "El backend general todavía no permite cambiar el nombre de usuario "
-                                  "de una cuenta de usuario."}), 501
     datos = datos_json()
-    actual = perfil_vista()
-    cambio = {"usuario": (datos.get("usuario") or "").strip(), "nombre": actual["nombre"],
-              "apellido": actual["apellido"], "correo": actual["correo"],
-              "contrasena_actual": datos.get("contrasena_actual") or ""}
-    llamar("actualizar_perfil", cambio)
+    if session.get("rol") in ROLES_ADMIN:
+        actual = perfil_vista()
+        cambio = {"usuario": (datos.get("usuario") or "").strip(), "nombre": actual["nombre"],
+                  "apellido": actual["apellido"], "correo": actual["correo"],
+                  "contrasena_actual": datos.get("contrasena_actual") or ""}
+        llamar("actualizar_perfil", cambio)
+    else:
+        cambio = {"usuario": (datos.get("usuario") or "").strip(),
+                  "contrasena_actual": datos.get("contrasena_actual") or ""}
+        llamar("actualizar_perfil_usuario", cambio)
     nuevo = perfil_vista()
     actualizar_cuenta_sesion(usuario=nuevo["usuario"], nombre_completo=nuevo["nombre_completo"])
     return jsonify(nuevo)

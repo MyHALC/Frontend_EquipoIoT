@@ -1,22 +1,3 @@
-"""Parte de Karen (front): el front se autentica como APLICACIÓN registrada y conserva esa sesión.
-
-Archivo nuevo: no cambia cliente.py, protocolo.py ni almacen_llaves.py; solo los reutiliza.
-
-Flujo (el mismo que verifica el backend en verificador_aplicaciones.verificar):
-  1. Lee la identidad de la aplicación (id_pub + llave) del almacén local de aplicaciones.
-  2. Pide /api/autenticacion/configuracion/ y, si el modo es reto, /api/aplicaciones/reto/.
-  3. Genera un codigo_verificacion NUEVO y lo mete dentro del login cifrado (y firmado en modo HMAC).
-  4. POST /api/aplicaciones/login/ -> el backend llama a verificar(id_aplicacion, codigo_verificacion);
-     si es válido entrega una sesión de 4 horas cifrada con la llave de la aplicación.
-  5. Las peticiones van cifradas con la llave de sesión a /api/comunicacion/ (las abre el módulo de Luis).
-  6. Reintegración: si la sesión está por vencer o el backend responde 401, vuelve a iniciar sesión
-     con un código nuevo (el backend lo verifica otra vez).
-
-Configuración (.env del front):
-  APLICACION_ID   id_pub de la aplicación que registró el máster.
-  IOT_CLIENTE_DIR (opcional) carpeta del almacén; la identidad se busca en IOT_CLIENTE_DIR/aplicacion.
-                  Sin ella se usa <front>/privado_aplicaciones_iot2 (copia de la carpeta del backend).
-"""
 import hashlib
 import logging
 import hmac
@@ -106,7 +87,7 @@ class SesionAplicacion:
         self._hilo = None
         self.ultimo_error = None
 
-    # --- HTTP ------------------------------------------------------------------------------------
+    # HTTP
     def _http(self, ruta, datos=None, metodo='POST'):
         """Devuelve (estado_http, cuerpo); conserva el código para distinguir el 401."""
         cuerpo = Protocolo.json(datos) if datos is not None else None
@@ -125,7 +106,7 @@ class SesionAplicacion:
                 detalle = None
             return error.code, detalle if isinstance(detalle, str) else 'El backend rechazó la solicitud.'
 
-    # --- Sesión ----------------------------------------------------------------------------------
+    # Sesión
     def _identidad(self):
         if not self.id_aplicacion:
             raise ValueError('Falta APLICACION_ID (id_pub de la aplicación registrada).')

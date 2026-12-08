@@ -16,7 +16,7 @@
 
     let consulta = "historial";
 
-    // ------------------------------------------------------------------ utilidades
+    //utilidades
     function fecha(iso) {
         if (!iso) return "—";
         const d = new Date(iso);
@@ -78,7 +78,7 @@
         return contenedor;
     }
 
-    // ------------------------------------------------- última lectura por dispositivo
+    //última lectura por dispositivo
     async function cargarMonitoreo() {
         texto.textContent = "Cargando lecturas…";
         try {
@@ -133,7 +133,7 @@
         porId("mediciones").scrollIntoView({ behavior: "smooth" });
     }
 
-    // ------------------------------------------------------------- pestañas de consulta
+    //pestañas de consulta
     function elegirConsulta(nueva) {
         consulta = nueva;
         document.querySelectorAll(".tab-consulta").forEach(b => {
@@ -155,7 +155,7 @@
         b.addEventListener("click", () => elegirConsulta(b.dataset.consulta));
     });
 
-    // ----------------------------------------------------------------- armar la consulta
+    //armar la consulta
     function cuerpoConsulta() {
         const cuerpo = {};
         // datetime-local no trae zona: se convierte a ISO en UTC, como pide el backend.
@@ -206,7 +206,7 @@
         }
     });
 
-    // --------------------------------------------------------------- mostrar resultados
+    //mostrar resultados
     function pintarResultado(datos) {
         resultado.replaceChildren();
 
@@ -271,7 +271,7 @@
         }
     }
 
-    // ------------------------------------------------------------------------ arranque
+    // arranque
     porId("recargarMonitoreo").onclick = cargarMonitoreo;
 
     const parametros = new URLSearchParams(window.location.search);

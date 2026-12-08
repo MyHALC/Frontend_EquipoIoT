@@ -1,21 +1,9 @@
-"""Esquemas de entrada y salida del monitoreo y las mediciones (navegador <-> mini backend).
+#Esquemas de entrada y salida del monitoreo y las mediciones (navegador <-> mini backend).
 
-    Proceso                     Endpoint de Flask                          Entrada                Salida
-    --------------------------  -----------------------------------------  ---------------------  ---------------------
-    Monitoreo (última lectura)  GET  /api/monitoreo                         (sin cuerpo)           SALIDA_MONITOREO
-    Historial                   POST /api/mediciones/<id_pub>/historial     ENTRADA_HISTORIAL      SALIDA_HISTORIAL
-    Resumen                     POST /api/mediciones/<id_pub>/resumen       ENTRADA_RESUMEN        SALIDA_RESUMEN
-    Alertas                     POST /api/mediciones/<id_pub>/alertas       ENTRADA_ALERTAS        SALIDA_ALERTAS
-    Consumo                     POST /api/mediciones/<id_pub>/consumo       ENTRADA_CONSUMO        SALIDA_CONSUMO
-    (cualquier error)                                                                              {"detail": "..."}
+#El <id_pub> del dispositivo va en la ruta; Flask lo manda al backend como id_cliente.
+#Las salidas son las del backend tal cual (MedicionesController y ConsumoDispController):
+#el mini backend no calcula nada, solo valida la entrada y consume el endpoint.
 
-El <id_pub> del dispositivo va en la ruta; Flask lo manda al backend como id_cliente.
-Las salidas son las del backend tal cual (MedicionesController y ConsumoDispController):
-el mini backend no calcula nada, solo valida la entrada y consume el endpoint.
-
-Fechas: texto ISO 8601 CON zona horaria (por ejemplo 2026-12-08T10:00:00Z o
-2026-12-08T10:00:00-06:00), porque el backend las exige "aware".
-"""
 from datetime import datetime
 
 JSON_SCHEMA = "https://json-schema.org/draft/2020-12/schema"
@@ -31,7 +19,7 @@ _PERIODO = {
     "limite": {"type": "integer", "minimum": 1, "maximum": 1000},
 }
 
-# --------------------------------------------------------------------------------- Entradas
+#Entradas
 
 ENTRADA_HISTORIAL = {
     "$schema": JSON_SCHEMA, "title": "EntradaHistorial", "type": "object",
@@ -62,7 +50,7 @@ ENTRADA_CONSUMO = {
     "description": "intervalos suma las energías; contador resta la primera lectura a la última.",
 }
 
-# ---------------------------------------------------------------------------------- Salidas
+#Salidas
 
 _LECTURA = {
     "type": "object",

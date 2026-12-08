@@ -1,39 +1,15 @@
-"""Catálogo de los endpoints del BACKEND GENERAL (FastAPI) que consume el frontend.
+#Catálogo de los endpoints del BACKEND GENERAL (FastAPI) que consume el frontend.
 
-Es el único lugar donde están escritas las rutas del backend. ClienteBackend (personas) y
-SesionAplicacion (aplicación) consultan este catálogo antes de cada petición, y cada llamada
-queda escrita en la terminal de Flask:
+#Es el único lugar donde están escritas las rutas del backend. ClienteBackend (personas) y
+#SesionAplicacion (aplicación) consultan este catálogo antes de cada petición, y cada llamada
+#queda escrita en la terminal de Flask:
 
-    → backend POST /api/administradores/perfil [perfil_administrador] 200
-
-Estructura del backend (index.py registra cada router con el prefijo /api/<grupo>):
-
-    /api/autenticacion/configuracion/      configuración del login (sin cifrar)
-    /api/<grupo>/reto/                     reto de un solo uso (sin cifrar)
-    /api/<grupo>/login/                    login cifrado con la llave de la identidad
-    /api/<grupo>/<operación>               operación cifrada con la llave de sesión;
-                                           la acción va fija en la ruta
-    /api/comunicacion/                     canal cifrado general: cualquier acción
-
-Las rutas por grupo y la ruta general reciben el MISMO paquete cifrado
-({id_sesion, pl_c, iv}). La diferencia es que en una ruta por grupo el backend exige
-que la acción cifrada sea la de esa ruta ("La acción no corresponde al endpoint.").
-
-Regla del frontend: si el backend tiene un endpoint propio para la acción, se usa ese;
-si no lo tiene (todavía), se usa /api/comunicacion/. Cuando el backend agregue una ruta
-nueva, basta con agregar una línea en ENDPOINTS_ACCION (o en ENDPOINTS_USUARIO).
-
-Rutas propias del USUARIO (/api/usuarios/perfil/..., /api/usuarios/dispositivos/...): el
-backend las publicó con nombres de acción propios (perfil_usuario, contrasena_usuario...)
-que traduce a sus acciones de siempre. Por eso esas entradas llevan, además de la ruta,
-el nombre con el que viaja la acción dentro del paquete cifrado. Llevan "/" final: sin ella
-FastAPI responde con una redirección.
-"""
+#    → backend POST /api/administradores/perfil [perfil_administrador] 200
 
 CONFIGURACION = "/api/autenticacion/configuracion/"
 CANAL_GENERAL = "/api/comunicacion/"
 
-# ------------------------------------------------------------------------------- Login por entidad
+#Login por entidad
 ENDPOINTS_LOGIN = {
     "usuario": {"reto": "/api/usuarios/reto/", "login": "/api/usuarios/login/"},
     "administrador": {"reto": "/api/administradores/reto/", "login": "/api/administradores/login/"},
@@ -41,10 +17,8 @@ ENDPOINTS_LOGIN = {
     "dispositivo": {"reto": "/api/dispositivos/reto/", "login": "/api/dispositivos/autenticar/"},
 }
 
-# --------------------------------------------------------------- Operaciones cifradas con ruta propia
-# acción: (método, ruta, tipos de sesión que la usan por esta ruta; None = cualquiera)
-# Las acciones de "la propia cuenta" (perfil, contraseña) solo tienen ruta propia para
-# administradores; un usuario las sigue enviando por el canal general.
+# Operaciones cifradas con ruta propia
+
 ENDPOINTS_ACCION = {
     # /api/sesiones
     "sesion_actual": ("POST", "/api/sesiones/actual", None),
@@ -83,7 +57,7 @@ ENDPOINTS_ACCION = {
     "consumo_lecturas": ("POST", "/api/registros-iot/consumo", None),
 }
 
-# ------------------------------------------------- Operaciones con ruta propia SOLO para usuarios
+#Operaciones con ruta propia SOLO para usuarios
 # acción que usa el frontend: (método, ruta, acción que viaja en el paquete cifrado)
 ENDPOINTS_USUARIO = {
     "perfil": ("POST", "/api/usuarios/perfil/", "perfil_usuario"),

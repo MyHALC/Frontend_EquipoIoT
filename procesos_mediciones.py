@@ -1,23 +1,11 @@
-"""Monitoreo y mediciones de los dispositivos (mini backend Flask).
+#Monitoreo y mediciones de los dispositivos (mini backend Flask).
 
-Solo consume endpoints del backend general; los cálculos (mínimo, promedio, alertas,
-consumo) los hace el backend. Rutas del backend en cliente_backend/cliente_iot/endpoints.py.
+#Solo consume endpoints del backend general; los cálculos (mínimo, promedio, alertas,
+#consumo) los hace el backend. Rutas del backend en cliente_backend/cliente_iot/endpoints.py.
 
-    Vista                               GET  /monitoreo                  (los tres roles)
+#Permisos (los decide el backend): un usuario solo ve los dispositivos que tiene asignados;
+#un administrador, en las mediciones, solo los dispositivos que él registró.
 
-    Monitoreo: última lectura           GET  /api/monitoreo
-        usuario        -> POST /api/usuarios/dispositivos/monitoreo/   (monitorear_dispositivos_usuario)
-        administrador  -> POST /api/comunicacion/                      (consumo_info_disp)
-
-    Mediciones de un dispositivo        POST /api/mediciones/<id_pub>/<consulta>
-        historial      -> POST /api/registros-iot/historial            (historial_lecturas)
-        resumen        -> POST /api/registros-iot/resumen              (resumen_lecturas)
-        alertas        -> POST /api/registros-iot/alertas              (alertas_lecturas)
-        consumo        -> POST /api/registros-iot/consumo              (consumo_lecturas)
-
-Permisos (los decide el backend): un usuario solo ve los dispositivos que tiene asignados;
-un administrador, en las mediciones, solo los dispositivos que él registró.
-"""
 from functools import wraps
 
 from flask import Blueprint, current_app, jsonify, render_template, request, session
@@ -37,7 +25,7 @@ def token_actual():
 
 
 def requiere_sesion(*roles):
-    """Mismo filtro que @requiere de app.py: sesión de persona y rol permitido."""
+    #Mismo filtro que @requiere de app.py: sesión de persona y rol permitido.
     def decorador(vista):
         @wraps(vista)
         def interna(*args, **kwargs):
@@ -51,7 +39,7 @@ def requiere_sesion(*roles):
 
 
 def consumir(accion, datos):
-    """Consume la acción cifrada con la sesión actual. Devuelve (resultado, None) o (None, respuesta_error)."""
+    #Consume la acción cifrada con la sesión actual. Devuelve (resultado, None) o (None, respuesta_error).
     ok, resultado = current_app.extensions["servicio_backend"].comunicar(token_actual(), accion, datos)
     if ok:
         return resultado, None

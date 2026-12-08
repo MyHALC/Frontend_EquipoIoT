@@ -1,22 +1,8 @@
-"""Esquemas de entrada y salida de los procesos de login del mini backend (frontend).
+#Esquemas de entrada y salida de los procesos de login del mini backend (frontend).
+#Cada proceso tiene su propio par de esquemas (entrada / salida):
+#Los esquemas están escritos como JSON Schema (draft 2020-12) para documentarlos y, junto a
+#cada uno, hay una función que los aplica en Flask sin dependencias externas.
 
-Cada proceso tiene su propio par de esquemas (entrada / salida):
-
-    Proceso                     Endpoint de Flask                Entrada                  Salida
-    --------------------------  -------------------------------  -----------------------  ---------------------------
-    0. Login de aplicación      POST /aplicacion/login           (sin cuerpo)             SALIDA_LOGIN_APLICACION
-    1. Identificar entidad      POST /api/login/identificar      ENTRADA_IDENTIFICAR      SALIDA_IDENTIFICAR
-    2. Login de usuario         POST /api/usuarios/login/        ENTRADA_LOGIN_PERSONA    SALIDA_LOGIN_USUARIO
-    3. Login de administrador   POST /api/administradores/login/ ENTRADA_LOGIN_PERSONA    SALIDA_LOGIN_ADMINISTRADOR
-    4. Petición de login máster POST /api/master/login/          ENTRADA_PETICION_MASTER  SALIDA_LOGIN_MASTER
-    (cualquier error)                                                                     ESQUEMA_ERROR
-
-Los esquemas están escritos como JSON Schema (draft 2020-12) para documentarlos y, junto a
-cada uno, hay una función que los aplica en Flask sin dependencias externas.
-
-Los esquemas del backend general (reto, paquete cifrado, entrega de sesión, acciones
-cifradas) están en docs/LOGIN_PROCESOS.md.
-"""
 
 JSON_SCHEMA = "https://json-schema.org/draft/2020-12/schema"
 
@@ -25,11 +11,8 @@ ALIAS = {"type": "string", "minLength": 1, "maxLength": 254,
 CONTRASENA = {"type": "string", "minLength": 1, "maxLength": 128}
 
 
-# =============================================================================================
-# 0. LOGIN DE APLICACIÓN
-#    La entrada NO viene del navegador: APLICACION_ID y la llave de la aplicación se leen del
-#    .env y del almacén local. El navegador solo ve la salida (sin llaves ni códigos).
-# =============================================================================================
+# LOGIN DE APLICACIÓN
+#    La entrada NO viene del navegador: APLICACION_ID y la llave de la aplicación se leen del .env y del almacén local. El navegador solo ve la salida (sin llaves ni códigos).
 
 ESQUEMA_PASO = {
     "type": "object",
@@ -78,11 +61,8 @@ ERROR_LOGIN_APLICACION = {
 }
 
 
-# =============================================================================================
-# 1. IDENTIFICAR ENTIDAD
-#    Decide qué proceso de login corresponde al alias, según la identidad vinculada en el
-#    almacén local. No recibe contraseña y no llama al backend.
-# =============================================================================================
+# IDENTIFICAR ENTIDAD
+#    Decide qué proceso de login corresponde al alias, según la identidad vinculada en el almacén local. No recibe contraseña y no llama al backend.
 
 ENTRADA_IDENTIFICAR = {
     "$schema": JSON_SCHEMA,
@@ -103,9 +83,7 @@ SALIDA_IDENTIFICAR = {
 }
 
 
-# =============================================================================================
-# 2 y 3. LOGIN DE USUARIO / LOGIN DE ADMINISTRADOR (misma entrada, salidas distintas)
-# =============================================================================================
+# LOGIN DE USUARIO / LOGIN DE ADMINISTRADOR (misma entrada, salidas distintas)
 
 ENTRADA_LOGIN_PERSONA = {
     "$schema": JSON_SCHEMA,
@@ -162,11 +140,8 @@ SALIDA_LOGIN_ADMINISTRADOR = {
 }
 
 
-# =============================================================================================
-# 4. PETICIÓN DE LOGIN MÁSTER
-#    Se hace sobre la sesión de administrador ya autenticada: no vuelve a pedir contraseña.
-#    Flask pregunta al backend (perfil_administrador, cifrado) si la cuenta es máster.
-# =============================================================================================
+# PETICIÓN DE LOGIN MÁSTER
+#    Se hace sobre la sesión de administrador ya autenticada: no vuelve a pedir contraseña. Flask pregunta al backend (perfil_administrador, cifrado) si la cuenta es máster.
 
 ENTRADA_PETICION_MASTER = {
     "$schema": JSON_SCHEMA,
@@ -188,11 +163,6 @@ SALIDA_LOGIN_MASTER = {
     },
 }
 
-
-# =============================================================================================
-# ERROR COMÚN
-# =============================================================================================
-
 ESQUEMA_ERROR = {
     "$schema": JSON_SCHEMA,
     "title": "Error",
@@ -202,9 +172,7 @@ ESQUEMA_ERROR = {
 }
 
 
-# =============================================================================================
 # Funciones que aplican los esquemas
-# =============================================================================================
 
 class EntradaInvalida(ValueError):
     """Los datos enviados por el navegador no cumplen el esquema de entrada."""

@@ -1,20 +1,6 @@
-"""Arranca el front autenticado como APLICACIÓN registrada.
+#Arranca el front autenticado como APLICACIÓN registrada.
+#    python app_aplicacion.py      (en lugar de: python app.py)
 
-    python app_aplicacion.py      (en lugar de: python app.py)
-
-Flujo:
-1. Antes de la primera vista, el navegador pasa por la pantalla /aplicacion/login, que
-   muestra cómo el mini backend inicia sesión como la aplicación APLICACION_ID (reto +
-   codigo_verificacion nuevo). Si el backend no la acepta, no se muestra ninguna vista
-   ni se atiende la API.
-2. La sesión de aplicación (240 min por defecto) se vigila cada APLICACION_VERIFICAR_SEGUNDOS
-   (30 s por defecto): se renueva antes de vencer y, si el backend la invalida antes de
-   tiempo, se obtiene una nueva en cuanto se detecta (ver vigilar_sesion_aplicacion).
-3. Los logins de personas (usuario, administrador, petición máster) están en
-   login_procesos.py y los registra app.py.
-4. GET /api/aplicacion/estado muestra si la sesión de aplicación está activa, cuántas veces
-   se renovó y los últimos eventos.
-"""
 import logging
 import os
 

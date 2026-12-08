@@ -1,9 +1,9 @@
-"""Mini backend (adaptador) entre la interfaz y el backend general.
+#Mini backend (adaptador) entre la interfaz y el backend general.
 
-No tiene base de datos, no guarda archivos y no implementa autenticación propia:
-cada operación se traduce a una acción cifrada del backend general mediante
-ClienteBackend (reto/HMAC + sesión AES-GCM).
-"""
+#No tiene base de datos, no guarda archivos y no implementa autenticación propia:
+#cada operación se traduce a una acción cifrada del backend general mediante
+#ClienteBackend (reto/HMAC + sesión AES-GCM).
+
 import base64
 import os
 import secrets

@@ -1,36 +1,11 @@
-"""Procesos de login del frontend (mini backend Flask), separados por entidad.
+#Procesos de login del frontend (mini backend Flask), separados por entidad.
 
-El navegador ve UN solo formulario, pero por dentro cada entidad tiene su propio proceso
-y su propio endpoint. login.js los encadena así:
+#El navegador ve UN solo formulario, pero por dentro cada entidad tiene su propio proceso
+#y su propio endpoint. login.js 
+#Las rutas del backend están en cliente_backend/cliente_iot/endpoints.py.
+#El mini backend no decide permisos: valida formatos, consume endpoints y guarda la sesión.
+#El backend general vuelve a comprobar el rol en cada petición cifrada.
 
-    0. Login de APLICACIÓN       GET  /aplicacion/login  (pantalla)  +  POST /aplicacion/login
-       Antes de la primera vista. Consume del backend general:
-         GET  /api/autenticacion/configuracion/
-         POST /api/aplicaciones/reto/          (modo reto)
-         POST /api/aplicaciones/login/         (con codigo_verificacion)
-         POST /api/sesiones/actual             (acción sesion_actual)
-
-    1. IDENTIFICAR entidad        POST /api/login/identificar
-       Decide si el alias es de usuario o de administrador (almacén local). Sin backend.
-
-    2. Login de USUARIO           POST /api/usuarios/login/
-         GET  /api/autenticacion/configuracion/
-         POST /api/usuarios/reto/  ->  POST /api/usuarios/login/
-         POST /api/usuarios/perfil/             (acción perfil, viaja como perfil_usuario)
-
-    3. Login de ADMINISTRADOR     POST /api/administradores/login/
-         GET  /api/autenticacion/configuracion/
-         POST /api/administradores/reto/  ->  POST /api/administradores/login/
-         POST /api/administradores/perfil      (acción perfil_administrador)
-
-    4. Petición de login MÁSTER   POST /api/master/login/
-       Sobre la sesión de administrador del paso 3 (sin volver a pedir contraseña):
-         POST /api/administradores/perfil  ->  es_master
-
-Las rutas del backend están en cliente_backend/cliente_iot/endpoints.py.
-El mini backend no decide permisos: valida formatos, consume endpoints y guarda la sesión.
-El backend general vuelve a comprobar el rol en cada petición cifrada.
-"""
 import logging
 import os
 import secrets
@@ -63,10 +38,7 @@ def destino_seguro(valor, defecto="/"):
         return defecto
     return valor
 
-
-# =============================================================================================
-# 0. LOGIN DE APLICACIÓN
-# =============================================================================================
+# LOGIN DE APLICACIÓN
 
 DESCRIPCION_ENDPOINT = {
     "/api/autenticacion/configuracion/": "Consultar la configuración de autenticación del backend",
@@ -130,23 +102,6 @@ def ejecutar_login_aplicacion():
     sesion.iniciada = True
     vigilar_sesion_aplicacion(sesion)  # renovación y detección de revocación
     return True, salida_login_aplicacion(sesion.estado(), canal_ok, pasos), pasos
-
-
-# ---------------------------------------------------------------------------------------------
-# Vigilancia de la sesión de aplicación
-#
-# Regla del proyecto: "el frontend debe intentar obtener una nueva sesión en cuanto la actual
-# termine". La sesión termina de dos formas:
-#   a) Vence (240 min): se renueva antes de vencer, con un login nuevo.
-#   b) El backend la invalida antes de tiempo (revocación, se cierra su sesión vigente):
-#      el backend no avisa al frontend, así que cada VERIFICAR_CADA segundos se consume
-#      POST /api/sesiones/actual (acción sesion_actual). Si responde 401,
-#      SesionAplicacion.comunicar() hace un login nuevo de inmediato.
-#   Si además se deshabilitó la identidad de la aplicación, el login nuevo falla: la
-#   aplicación queda sin sesión (vistas bloqueadas) y se reintenta en cada ciclo hasta que
-#   el backend la vuelva a aceptar.
-# Todo se hace consumiendo endpoints; el frontend no decide nada por su cuenta.
-# ---------------------------------------------------------------------------------------------
 
 VERIFICAR_CADA = max(5, int(os.getenv("APLICACION_VERIFICAR_SEGUNDOS", "30")))
 registro_aplicacion = logging.getLogger("sesion_aplicacion")
@@ -228,10 +183,7 @@ def crear_blueprint_aplicacion():
 
     return bp
 
-
-# =============================================================================================
-# 1 a 4. LOGIN DE PERSONAS
-# =============================================================================================
+# LOGIN DE PERSONAS
 
 def servicio_backend():
     return current_app.extensions["servicio_backend"]
@@ -296,7 +248,7 @@ def proceso_login_persona(entidad, accion_perfil, construir_salida):
 def crear_blueprint_personas():
     bp = Blueprint("login_personas", __name__)
 
-    # ---------------------------------------------------------------- 1. Identificar entidad
+    #Identificar entidad
     @bp.post("/api/login/identificar")
     def identificar():
         try:
@@ -309,17 +261,17 @@ def crear_blueprint_personas():
         current_app.logger.warning("Identificar: el alias no tiene identidad local vinculada.")
         return error(CREDENCIALES_INCORRECTAS, 401)
 
-    # ---------------------------------------------------------------- 2. Login de usuario
+    #Login de usuario
     @bp.post("/api/usuarios/login/")
     def login_usuario():
         return proceso_login_persona("usuario", "perfil", salida_login_usuario)
 
-    # ---------------------------------------------------------------- 3. Login de administrador
+    #Login de administrador
     @bp.post("/api/administradores/login/")
     def login_administrador():
         return proceso_login_persona("administrador", "perfil_administrador", salida_login_administrador)
 
-    # ---------------------------------------------------------------- 4. Petición de login máster
+    #Petición de login máster
     @bp.post("/api/master/login/")
     def login_master():
         try:

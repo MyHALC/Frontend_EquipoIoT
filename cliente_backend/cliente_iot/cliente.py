@@ -13,7 +13,7 @@ registro = logging.getLogger('consumo_backend')
 
 
 class ClienteBackend:
-    """Consume los endpoints del backend general. Las rutas salen de endpoints.py."""
+#Consume los endpoints del backend general. Las rutas salen de endpoints.py.
 
     def __init__(self, direccion=None):
         self.direccion = (direccion or os.getenv('BACKEND_URL', 'http://127.0.0.1:8000')).rstrip('/')
@@ -21,7 +21,7 @@ class ClienteBackend:
         self.timeout = float(os.getenv('BACKEND_TIMEOUT', '20'))
 
     def peticion(self, ruta, datos=None, metodo='POST', etiqueta=None):
-        """Consume un endpoint del backend: GET sin cuerpo, o POST/PATCH con cuerpo JSON."""
+#Consume un endpoint del backend: GET sin cuerpo, o POST/PATCH con cuerpo JSON.
         cuerpo = Protocolo.json(datos) if datos is not None else None
         metodo = metodo if cuerpo is not None else 'GET'
         req = Request(self.direccion + ruta, data=cuerpo, method=metodo,

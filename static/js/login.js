@@ -5,8 +5,18 @@ const mensaje = document.getElementById("mensaje");
 const icono = document.getElementById("icono");
 const cerrarModal = document.getElementById("cerrarModal");
 
-// Misma dirección que la página (Flask). Para usar el backend general, aqui se va a cambiar la URL
-const API = "/api/usuarios";
+// Endpoints del mini backend (Flask). El formulario es uno solo, pero por dentro cada
+// entidad tiene su propio proceso de login y su propio endpoint:
+//   1. identificar  -> ¿el alias es de usuario o de administrador?
+//   2. usuario      -> login de usuario
+//   3. administrador-> login de administrador
+//   4. master       -> petición de login máster (sobre la sesión de administrador)
+const ENDPOINTS_LOGIN = {
+    identificar: "/api/login/identificar",
+    usuario: "/api/usuarios/login/",
+    administrador: "/api/administradores/login/",
+    master: "/api/master/login/"
+};
 
 const vistaLogin = document.getElementById("vistaLogin");
 const vistaCambio = document.getElementById("vistaCambio");
@@ -94,17 +104,48 @@ function volverAlLogin() {
     mostrarVista(vistaLogin);
 }
 
-// Inicio de sesión
+// Inicio de sesión: encadena los procesos separados sin mostrarlos en la interfaz.
+async function procesoDeLogin(usuario, contrasena) {
+    // Paso 1. Identificar la entidad (no envía la contraseña).
+    const identificacion = await enviarSolicitud(ENDPOINTS_LOGIN.identificar, { usuario: usuario });
+    if (!identificacion) {
+        return null;
+    }
+    const entidad = identificacion.entidad;
+    console.info(`[login] proceso identificar -> entidad: ${entidad}`);
+
+    // Paso 2 o 3. Login en el endpoint de esa entidad.
+    const endpoint = ENDPOINTS_LOGIN[entidad];
+    if (!endpoint) {
+        mostrarMensaje("error", "El tipo de cuenta no tiene un proceso de login.");
+        return null;
+    }
+    const resultado = await enviarSolicitud(endpoint, { usuario: usuario, contrasena: contrasena });
+    if (!resultado) {
+        return null;
+    }
+    console.info(`[login] proceso ${entidad} (${endpoint}) -> rol: ${resultado.usuario && resultado.usuario.rol}`);
+
+    // Paso 4. Si es administrador máster (y no debe cambiar su contraseña provisional),
+    // se hace la petición de login máster sobre la sesión de administrador ya abierta.
+    if (entidad === "administrador" && resultado.es_master && !resultado.requiere_cambio_contrasena) {
+        const master = await enviarSolicitud(ENDPOINTS_LOGIN.master, {});
+        if (!master) {
+            return null;
+        }
+        console.info(`[login] petición máster (${ENDPOINTS_LOGIN.master}) -> rol: ${master.usuario.rol}`);
+        return master;
+    }
+    return resultado;
+}
+
 formularioLogin.addEventListener("submit", async function (evento) {
     evento.preventDefault();
 
     const usuario = document.getElementById("usuario").value.trim();
     const contraseña = document.getElementById("contraseña").value;
 
-    const resultado = await enviarSolicitud(`${API}/login/`, {
-        usuario: usuario,
-        contraseña: contraseña
-    });
+    const resultado = await procesoDeLogin(usuario, contraseña);
 
     if (!resultado) {
         return;
@@ -119,7 +160,7 @@ formularioLogin.addEventListener("submit", async function (evento) {
     }
 
     const datosUsuario = resultado.usuario;
-    // Detectar si FastAPI indica que debe cambiar su contraseña.
+    // Si la cuenta tiene contraseña provisional, primero se cambia.
     if (resultado.requiere_cambio_contrasena ||
         datosUsuario.requiere_cambio_contrasena) {
 
@@ -133,14 +174,9 @@ formularioLogin.addEventListener("submit", async function (evento) {
     // Guardar únicamente datos informativos, nunca la contraseña.
     sessionStorage.setItem("usuario", JSON.stringify(datosUsuario));
 
-    // Determinar la pagina según el rol devuelto por FastAPI.
-    if (datosUsuario.rol === "master") {
-        destinoDespuesDelLogin = "/master";
-    } else if (datosUsuario.rol === "administrador") {
-        destinoDespuesDelLogin = "/admin";
-    } else if (datosUsuario.rol === "usuario") {
-        destinoDespuesDelLogin = "/usuario";
-    } else {
+    // La vista de destino la indica el proceso que terminó el login.
+    destinoDespuesDelLogin = resultado.redirigir;
+    if (!destinoDespuesDelLogin) {
         sessionStorage.removeItem("usuario");
 
         mostrarMensaje(

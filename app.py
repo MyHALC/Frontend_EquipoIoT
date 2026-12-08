@@ -29,6 +29,10 @@ app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
 servicio = BackendService()
 SESIONES = {}  # En un despliegue con varios procesos usar un almacén compartido protegido.
 
+# Los procesos de login (login_procesos.py) usan el mismo servicio y almacén de sesiones.
+app.extensions["servicio_backend"] = servicio
+app.extensions["sesiones_personas"] = SESIONES
+
 ROLES_ADMIN = ("master", "administrador")
 TODOS = ("master", "administrador", "usuario")
 SESION_VENCIDA = ("Sesión inválida o vencida.", "Sesión vencida.", "Petición cifrada inválida.")
@@ -166,35 +170,11 @@ def inicio():
     return render_template("index.html")
 
 
-@app.post("/api/usuarios/login/")
-def login():
-    datos = request.get_json(silent=True) or {}
-    alias = datos.get("usuario")
-    contrasena = datos.get("contraseña", datos.get("contrasena"))
-    if not isinstance(alias, str) or not isinstance(contrasena, str):
-        return jsonify({"detail": "Escribe usuario y contraseña."}), 400
-    ok, resultado = servicio.iniciar_sesion(alias.strip(), contrasena)
-    if not ok:
-        return jsonify({"detail": resultado}), 401
-    sid = secrets.token_urlsafe(32)
-    SESIONES[sid] = resultado["token"]
-    session.clear()
-    session["sid"] = sid
-    session["rol"] = resultado["rol"]
-    perfil = resultado["perfil"]
-    usuario = {
-        "id": perfil.get("id_pub"),
-        "rol": resultado["rol"],
-        "nombre_completo": " ".join(x for x in (perfil.get("nombre"), perfil.get("apellido")) if x),
-        "usuario": perfil.get("usuario"),
-        "correo": perfil.get("correo"),
-        "requiere_cambio_contrasena": not bool(perfil.get("contra_cambiada", 1)),
-    }
-    session["id_pub"] = perfil.get("id_pub")
-    session["cuenta"] = {"rol": usuario["rol"], "nombre_completo": usuario["nombre_completo"] or alias,
-                         "usuario": usuario["usuario"], "correo": usuario["correo"], "foto": perfil.get("foto")}
-    return jsonify({"estado": "exito", "usuario": usuario,
-                    "requiere_cambio_contrasena": usuario["requiere_cambio_contrasena"]})
+# El login de personas vive en login_procesos.py como procesos separados por entidad:
+#   POST /api/login/identificar     -> qué entidad corresponde al alias
+#   POST /api/usuarios/login/        -> proceso de login de usuario
+#   POST /api/administradores/login/ -> proceso de login de administrador
+#   POST /api/master/login/          -> petición de login máster (sobre la sesión de administrador)
 
 
 @app.post("/api/cambiar-contrasena")
@@ -300,6 +280,24 @@ def cambiar_estado_dispositivo(id_pub):
     activo = datos_json().get("estado") == "activo"
     resultado = llamar("estado_dispositivo", {"id_pub": id_pub, "activo": activo})
     return jsonify({"id": id_pub, "estado": "activo" if resultado.get("activo") else "inactivo"})
+
+
+@app.patch("/api/dispositivos/<int:id_pub>")
+@requiere(*ROLES_ADMIN)
+def actualizar_dispositivo(id_pub):
+    # Consume PATCH /api/dispositivos/{id_pub} (acción cifrada actualizar_dispositivo).
+    # Solo cambia nombre y tipo; la identidad y la llave del dispositivo no se tocan.
+    datos = datos_json()
+    cambio = {"id_pub": id_pub}
+    for campo, origen in (("nombre", "identificador"), ("tipo_disp", "zona")):
+        valor = (datos.get(origen) or "").strip()
+        if valor:
+            if len(valor) > 30:
+                raise ErrorBackend("Nombre y tipo admiten máximo 30 caracteres.")
+            cambio[campo] = valor
+    if len(cambio) == 1:
+        raise ErrorBackend("Escribe el nombre o el tipo del dispositivo.")
+    return jsonify(dispositivo_vista(llamar("actualizar_dispositivo", cambio)))
 
 
 # Perfil
@@ -439,6 +437,13 @@ def panel_usuario():
 @requiere(*TODOS)
 def perfil():
     return render_template("vistaPerfil/perfil.html")
+
+
+from login_procesos import crear_blueprint_personas  # noqa: E402
+from procesos_mediciones import crear_blueprint_mediciones  # noqa: E402
+
+app.register_blueprint(crear_blueprint_personas())
+app.register_blueprint(crear_blueprint_mediciones())
 
 
 if __name__ == "__main__":

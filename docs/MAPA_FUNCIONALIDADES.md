@@ -1,32 +1,34 @@
-# Mapa de funcionalidades del Frontend
+# Mapa de funcionalidades integrado
 
-## Conservado visualmente
-- Login y cambio de contraseña provisional.
-- Dashboard master, administrador y usuario.
-- Gestión de administradores, usuarios y dispositivos.
-- Perfil y formularios existentes.
-- CSS, plantillas y JavaScript de presentación.
+## Conectado al backend
 
-## Debe quedar habilitado cuando la integración esté conectada
-- Autenticación de usuario y administrador por reto/HMAC.
-- Consulta de perfil con acción cifrada `perfil` o `perfil_administrador`.
-- Listado de usuarios con acción cifrada `usuarios`.
-- Listado de administradores con acción cifrada `administradores`.
-- Registro de administrador con acción cifrada `registrar_administrador`.
-- Cambio de estado de administrador con acción cifrada `estado_administrador`.
-- Listado y registro de dispositivos solo después de acordar el mapeo de campos.
+- Login de usuarios y administradores mediante reto o HMAC.
+- Cambio de contraseña provisional y contraseña de perfil.
+- Consulta de perfil y edición del alias de administrador o usuario.
+- Listado, alta y cambio de estado de cuentas con permisos del backend.
+- Listado, alta y cambio de estado de dispositivos; el administrador solo opera sus
+  propios dispositivos.
+- Subida, consulta y eliminación de foto de perfil.
+- La aplicación puede autenticarse como identidad registrada antes de iniciar Flask
+  (`python app_aplicacion.py`).
 
-## Debe permanecer deshabilitado hasta que Backend implemente y publique
-- Cambiar estado de usuario (`estado_usuario`).
-- Cambiar estado de dispositivo (`estado_dispositivo`).
-- Subir/eliminar foto de perfil.
-- Actualizar perfil de usuario.
+Las operaciones de negocio usan el canal cifrado de `POST /api/comunicacion/`. Las fotos
+se envían como binario a `/api/perfil/foto`; la acción cifrada incluye el hash y el backend
+lo compara antes de guardar. Flask no escribe directamente en las bases de datos.
 
-## Nota sobre botones dinámicos
+## Campos de dispositivos
 
-Los botones de estado se generan desde `cuentas.js` y `dispositivos.js`. Para que el atributo
-`disabled` sea efectivo y consistente, el equipo de frontend debe asignarles una clase/atributo
-semántico al renderizarlos (por ejemplo `data-capacidad="estado_usuario"`). Después se puede
-habilitar automáticamente al recibir la capacidad desde configuración del backend.
-No se debe depender únicamente de ocultar botones ni de una alerta JavaScript como control
-de seguridad: el backend siempre valida permisos.
+El adaptador convierte el identificador de la interfaz a `nombre` y la zona a `tipo_disp`.
+El backend no guarda una descripción independiente; la descripción mostrada en la tabla se
+genera a partir del `id_pub`.
+
+## Datos públicos usados por la interfaz
+
+- Usuario: `id_pub`, `activo`, `nombre`, `apellido`, `usuario`, `correo`,
+  `fecha_registro`, `contra_cambiada`.
+- Administrador: los campos de usuario y `es_master`.
+- Dispositivo: `id_pub`, `activo`, `nombre`, `tipo_disp`.
+- Aplicación: `id_pub`, `activo`, `nombre`, `tipo_app`, `origen_cors`.
+
+El backend sigue siendo responsable de validar roles y permisos; los valores de rol de la
+cookie Flask solo controlan la navegación de la interfaz.

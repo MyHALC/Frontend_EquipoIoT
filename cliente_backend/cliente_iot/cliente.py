@@ -73,7 +73,7 @@ class ClienteBackend:
             # Descifra el resultado y lo vincula con el mensaje enviado.
             salida = Protocolo.descifrar_respuesta(respuesta, sesion, contador)
             # Entrega al resto de la aplicación el resultado ya validado.
-            if salida['ok'] and accion == 'actualizar_perfil':
+            if salida['ok'] and accion in ('actualizar_perfil', 'actualizar_perfil_usuario'):
                 token['alias'] = salida['resultado']['correo']
             return salida['ok'], salida['resultado']
         except (ValueError, OSError, KeyError, TypeError, InvalidTag):

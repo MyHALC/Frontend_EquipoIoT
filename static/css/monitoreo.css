@@ -1,0 +1,117 @@
+/* Vista de monitoreo y mediciones (/monitoreo). Reutiliza la paleta de dashboard.css. */
+
+.management-panel + .management-panel {
+    margin-top: 24px;
+}
+
+.mediciones-campos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px 18px;
+    margin-bottom: 18px;
+}
+
+.mediciones-form label {
+    display: block;
+    margin: 0 0 7px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #39443b;
+}
+
+.mediciones-form input,
+.mediciones-form select {
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #ded6e5;
+    border-radius: 8px;
+    font-size: 12px;
+    font-family: inherit;
+    background: white;
+}
+
+.mediciones-form input:focus,
+.mediciones-form select:focus {
+    outline: 2px solid #c0a0e8;
+    border-color: #7b4bb7;
+}
+
+.mediciones-pestanas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.tab-consulta {
+    border: 1px solid #e2d9eb;
+    background: white;
+    color: #653a9b;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tab-consulta.activa {
+    background: #7b4bb7;
+    border-color: #7b4bb7;
+    color: white;
+}
+
+.mediciones-form .form-actions {
+    justify-content: flex-start;
+}
+
+.mediciones-resultado {
+    margin-top: 22px;
+}
+
+.mediciones-resultado:empty {
+    display: none;
+}
+
+.mediciones-resumen {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.mediciones-resumen div {
+    background: #f5f0fa;
+    border-radius: 8px;
+    padding: 12px 14px;
+}
+
+.mediciones-resumen span {
+    display: block;
+    font-size: 11px;
+    color: #70558b;
+}
+
+.mediciones-resumen strong {
+    font-size: 18px;
+    color: #2f2a36;
+}
+
+.mediciones-mensaje {
+    background: #f5f0fa;
+    color: #70558b;
+    padding: 13px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.mediciones-mensaje.error {
+    background: #fdecec;
+    color: #a12b2b;
+}
+
+.valores-lectura {
+    font-family: Consolas, monospace;
+    font-size: 11px;
+    color: #4a4453;
+    word-break: break-word;
+}

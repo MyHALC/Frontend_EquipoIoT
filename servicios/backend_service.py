@@ -3,8 +3,10 @@
 No contiene SQL, modelos de negocio ni autenticación propia. Reutiliza el cliente
 de protocolo entregado con el backend general.
 """
+import base64
 import hashlib
 import json
+import logging
 from threading import Lock
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -13,7 +15,10 @@ from cryptography.exceptions import InvalidTag
 
 from cliente_backend.cliente_iot.cliente import ClienteBackend
 from cliente_backend.cliente_iot.almacen_llaves import AlmacenLlaves
+from cliente_backend.cliente_iot.endpoints import FOTO_GENERAL, FOTO_USUARIO
 from cliente_backend.cliente_iot.protocolo import Protocolo
+
+registro = logging.getLogger('consumo_backend')
 
 
 class BackendService:
@@ -49,25 +54,30 @@ class BackendService:
             return self.cliente.comunicar(token, accion, datos)
 
     def subir_foto(self, token, contenido):
-        """Envía la foto al backend: POST /api/perfil/foto.
-
-        La imagen va en el cuerpo (binario) y en el encabezado X-Peticion va una petición
-        cifrada normal con la acción 'subir_foto' y el SHA-256 de la imagen, de modo que el
-        backend solo la acepta si viene de esta sesión y no fue alterada.
-        """
+#Envía la foto al backend; el endpoint depende de la entidad (endpoints.py).
+        
         with self._lock:
             try:
                 identidad = AlmacenLlaves(token['tipo']).cargar(token['alias'])
                 sesion = Protocolo.descifrar_sesion(token['inicio'], identidad, token['tipo'])
                 datos = {'sha256': hashlib.sha256(contenido).hexdigest(), 'tamano': len(contenido)}
-                paquete, contador = Protocolo.construir_peticion(sesion, 'subir_foto', datos)
-                req = Request(self.cliente.direccion + '/api/perfil/foto', data=contenido, method='POST',
-                              headers={'Content-Type': 'application/octet-stream',
-                                       'X-Peticion': json.dumps(paquete, separators=(',', ':'))})
+                metodo, ruta, accion = FOTO_USUARIO if token['tipo'] == 'usuario' else FOTO_GENERAL
+                paquete, contador = Protocolo.construir_peticion(sesion, accion, datos)
+                if token['tipo'] == 'usuario':
+                    cuerpo_json = {**paquete, 'contenido': base64.b64encode(contenido).decode('ascii')}
+                    req = Request(self.cliente.direccion + ruta, method=metodo,
+                                  data=json.dumps(cuerpo_json, separators=(',', ':')).encode(),
+                                  headers={'Content-Type': 'application/json'})
+                else:
+                    req = Request(self.cliente.direccion + ruta, data=contenido, method=metodo,
+                                  headers={'Content-Type': 'application/octet-stream',
+                                           'X-Peticion': json.dumps(paquete, separators=(',', ':'))})
                 try:
                     with urlopen(req, timeout=self.cliente.timeout) as respuesta:
+                        registro.info('→ backend %s %s [%s] %s', metodo, ruta, accion, respuesta.status)
                         cuerpo = json.load(respuesta)
                 except HTTPError as error:
+                    registro.info('→ backend %s %s [%s] %s', metodo, ruta, accion, error.code)
                     try:
                         detalle = json.load(error).get('detail')
                     except (ValueError, AttributeError):

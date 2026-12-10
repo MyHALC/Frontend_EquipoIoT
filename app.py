@@ -1,9 +1,9 @@
-"""Mini backend (adaptador) entre la interfaz y el backend general.
+#Mini backend (adaptador) entre la interfaz y el backend general.
 
-No tiene base de datos, no guarda archivos y no implementa autenticación propia:
-cada operación se traduce a una acción cifrada del backend general mediante
-ClienteBackend (reto/HMAC + sesión AES-GCM).
-"""
+#No tiene base de datos, no guarda archivos y no implementa autenticación propia:
+#cada operación se traduce a una acción cifrada del backend general mediante
+#ClienteBackend (reto/HMAC + sesión AES-GCM).
+
 import base64
 import os
 import secrets
@@ -24,10 +24,15 @@ app = Flask(__name__, static_folder="static", template_folder="templates")
 app.secret_key = os.getenv("FLASK_SECRET_KEY") or secrets.token_hex(32)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                   SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+                  TEMPLATES_AUTO_RELOAD=True,
                   MAX_CONTENT_LENGTH=3 * 1024 * 1024)  # Foto de 2 MB + formulario.
 
 servicio = BackendService()
 SESIONES = {}  # En un despliegue con varios procesos usar un almacén compartido protegido.
+
+# Los procesos de login (login_procesos.py) usan el mismo servicio y almacén de sesiones.
+app.extensions["servicio_backend"] = servicio
+app.extensions["sesiones_personas"] = SESIONES
 
 ROLES_ADMIN = ("master", "administrador")
 TODOS = ("master", "administrador", "usuario")
@@ -166,35 +171,11 @@ def inicio():
     return render_template("index.html")
 
 
-@app.post("/api/usuarios/login/")
-def login():
-    datos = request.get_json(silent=True) or {}
-    alias = datos.get("usuario")
-    contrasena = datos.get("contraseña", datos.get("contrasena"))
-    if not isinstance(alias, str) or not isinstance(contrasena, str):
-        return jsonify({"detail": "Escribe usuario y contraseña."}), 400
-    ok, resultado = servicio.iniciar_sesion(alias.strip(), contrasena)
-    if not ok:
-        return jsonify({"detail": resultado}), 401
-    sid = secrets.token_urlsafe(32)
-    SESIONES[sid] = resultado["token"]
-    session.clear()
-    session["sid"] = sid
-    session["rol"] = resultado["rol"]
-    perfil = resultado["perfil"]
-    usuario = {
-        "id": perfil.get("id_pub"),
-        "rol": resultado["rol"],
-        "nombre_completo": " ".join(x for x in (perfil.get("nombre"), perfil.get("apellido")) if x),
-        "usuario": perfil.get("usuario"),
-        "correo": perfil.get("correo"),
-        "requiere_cambio_contrasena": not bool(perfil.get("contra_cambiada", 1)),
-    }
-    session["id_pub"] = perfil.get("id_pub")
-    session["cuenta"] = {"rol": usuario["rol"], "nombre_completo": usuario["nombre_completo"] or alias,
-                         "usuario": usuario["usuario"], "correo": usuario["correo"], "foto": perfil.get("foto")}
-    return jsonify({"estado": "exito", "usuario": usuario,
-                    "requiere_cambio_contrasena": usuario["requiere_cambio_contrasena"]})
+# El login de personas vive en login_procesos.py como procesos separados por entidad:
+#   POST /api/login/identificar     -> qué entidad corresponde al alias
+#   POST /api/usuarios/login/        -> proceso de login de usuario
+#   POST /api/administradores/login/ -> proceso de login de administrador
+#   POST /api/master/login/          -> petición de login máster (sobre la sesión de administrador)
 
 
 @app.post("/api/cambiar-contrasena")
@@ -302,6 +283,24 @@ def cambiar_estado_dispositivo(id_pub):
     return jsonify({"id": id_pub, "estado": "activo" if resultado.get("activo") else "inactivo"})
 
 
+@app.patch("/api/dispositivos/<int:id_pub>")
+@requiere(*ROLES_ADMIN)
+def actualizar_dispositivo(id_pub):
+    # Consume PATCH /api/dispositivos/{id_pub} (acción cifrada actualizar_dispositivo).
+    # Solo cambia nombre y tipo; la identidad y la llave del dispositivo no se tocan.
+    datos = datos_json()
+    cambio = {"id_pub": id_pub}
+    for campo, origen in (("nombre", "identificador"), ("tipo_disp", "zona")):
+        valor = (datos.get(origen) or "").strip()
+        if valor:
+            if len(valor) > 30:
+                raise ErrorBackend("Nombre y tipo admiten máximo 30 caracteres.")
+            cambio[campo] = valor
+    if len(cambio) == 1:
+        raise ErrorBackend("Escribe el nombre o el tipo del dispositivo.")
+    return jsonify(dispositivo_vista(llamar("actualizar_dispositivo", cambio)))
+
+
 # Perfil
 
 def perfil_vista():
@@ -323,15 +322,17 @@ def consultar_perfil():
 @app.patch("/api/perfil")
 @requiere(*TODOS)
 def actualizar_perfil():
-    if session.get("rol") not in ROLES_ADMIN:
-        return jsonify({"detail": "El backend general todavía no permite cambiar el nombre de usuario "
-                                  "de una cuenta de usuario."}), 501
     datos = datos_json()
-    actual = perfil_vista()
-    cambio = {"usuario": (datos.get("usuario") or "").strip(), "nombre": actual["nombre"],
-              "apellido": actual["apellido"], "correo": actual["correo"],
-              "contrasena_actual": datos.get("contrasena_actual") or ""}
-    llamar("actualizar_perfil", cambio)
+    if session.get("rol") in ROLES_ADMIN:
+        actual = perfil_vista()
+        cambio = {"usuario": (datos.get("usuario") or "").strip(), "nombre": actual["nombre"],
+                  "apellido": actual["apellido"], "correo": actual["correo"],
+                  "contrasena_actual": datos.get("contrasena_actual") or ""}
+        llamar("actualizar_perfil", cambio)
+    else:
+        cambio = {"usuario": (datos.get("usuario") or "").strip(),
+                  "contrasena_actual": datos.get("contrasena_actual") or ""}
+        llamar("actualizar_perfil_usuario", cambio)
     nuevo = perfil_vista()
     actualizar_cuenta_sesion(usuario=nuevo["usuario"], nombre_completo=nuevo["nombre_completo"])
     return jsonify(nuevo)
@@ -383,12 +384,165 @@ def imagen_perfil():
     return Response(base64.b64decode(foto["contenido"]), mimetype=foto["tipo"])
 
 
+# Resumen general (datos reales desde el backend cifrado)
+
+def _comunicar_seguro(accion, datos=None):
+    ok, resultado = servicio.comunicar(token_actual(), accion, datos)
+    if ok:
+        return resultado
+    if isinstance(resultado, str) and resultado in SESION_VENCIDA:
+        cerrar_sesion_local()
+        raise ErrorBackend("Tu sesión terminó. Inicia sesión de nuevo.", 401)
+    return None
+
+
+def _evaluar_alertas_reales(dispositivos, lecturas):
+    alertas = []
+    vistos = set()
+
+    for lec in lecturas:
+        id_pub = lec.get("id_pub_dispositivo")
+        nombre = lec.get("nombre") or f"Dispositivo {id_pub}"
+        tipo = lec.get("tipo_disp") or "Sensor"
+        payload = lec.get("payload") if isinstance(lec.get("payload"), dict) else {}
+
+        for clave, valor in payload.items():
+            clave_l = str(clave).lower()
+            if isinstance(valor, bool):
+                if valor and clave_l in ("alerta", "alarma", "falla", "critico", "emergencia"):
+                    alertas.append({
+                        "titulo": f"Alerta activa ({clave})",
+                        "detalle": f"{nombre} · {tipo}",
+                        "nivel": "Alta",
+                        "clase": "danger",
+                    })
+                continue
+            if not isinstance(valor, (int, float)):
+                continue
+            if clave_l in ("temperatura", "temp"):
+                if valor > 35:
+                    alertas.append({
+                        "titulo": "Temperatura elevada",
+                        "detalle": f"{nombre} · {valor:g} °C",
+                        "nivel": "Alta",
+                        "clase": "danger",
+                    })
+                elif valor < 5:
+                    alertas.append({
+                        "titulo": "Temperatura baja",
+                        "detalle": f"{nombre} · {valor:g} °C",
+                        "nivel": "Media",
+                        "clase": "warning",
+                    })
+            elif clave_l in ("humedad", "humidity"):
+                if valor < 25:
+                    alertas.append({
+                        "titulo": "Humedad baja",
+                        "detalle": f"{nombre} · {valor:g} %",
+                        "nivel": "Media",
+                        "clase": "warning",
+                    })
+                elif valor > 85:
+                    alertas.append({
+                        "titulo": "Humedad elevada",
+                        "detalle": f"{nombre} · {valor:g} %",
+                        "nivel": "Media",
+                        "clase": "warning",
+                    })
+            elif clave_l in ("bateria", "battery") and valor < 20:
+                alertas.append({
+                    "titulo": "Batería baja",
+                    "detalle": f"{nombre} · {valor:g} %",
+                    "nivel": "Alta",
+                    "clase": "danger",
+                })
+
+    for disp in dispositivos:
+        id_pub = disp.get("id_pub") or disp.get("id_pub_dispositivo")
+        if id_pub in vistos:
+            continue
+        vistos.add(id_pub)
+        if not disp.get("activo"):
+            nombre = disp.get("nombre") or f"Dispositivo {id_pub}"
+            alertas.append({
+                "titulo": "Dispositivo inactivo",
+                "detalle": f"{nombre} · ID {id_pub}",
+                "nivel": "Alta",
+                "clase": "danger",
+            })
+
+    return alertas
+
+
+def resumen_general_vista():
+    rol = session.get("rol")
+    consumo = _comunicar_seguro("consumo_info_disp", {"solo_ultimo": True, "limite": 100})
+    lecturas = consumo.get("datos", []) if isinstance(consumo, dict) else []
+
+    if rol == "master":
+        dispositivos = _comunicar_seguro("dispositivos") or []
+        usuarios = _comunicar_seguro("usuarios") or []
+        admins = _comunicar_seguro("administradores", {"limite": 100}) or []
+        cuentas_titulo = "Cuentas registradas"
+        cuentas_total = len(usuarios) + len(admins)
+        cuentas_subtitulo = f"{len(usuarios)} usuarios · {len(admins)} administradores"
+        disp_subtitulo = "Total en el sistema"
+    elif rol == "administrador":
+        dispositivos = _comunicar_seguro("dispositivos_por_admin", {"id_pub_administrador": session.get("id_pub")}) or []
+        ids_propios = {d.get("id_pub") for d in dispositivos}
+        lecturas = [l for l in lecturas if l.get("id_pub_dispositivo") in ids_propios]
+        usuarios = _comunicar_seguro("usuarios") or []
+        cuentas_titulo = "Cuentas registradas"
+        cuentas_total = len(usuarios)
+        cuentas_subtitulo = "Usuarios registrados"
+        disp_subtitulo = "Dispositivos administrados"
+    else:
+        dispositivos = [
+            {
+                "id_pub": l.get("id_pub_dispositivo"),
+                "nombre": l.get("nombre"),
+                "tipo_disp": l.get("tipo_disp"),
+                "activo": l.get("activo"),
+            }
+            for l in lecturas
+        ]
+        cuentas_titulo = "Lecturas recientes"
+        cuentas_total = len(lecturas)
+        cuentas_subtitulo = "Sensores con datos en MongoDB"
+        disp_subtitulo = "Dispositivos asignados con lectura"
+
+    total_disp = len(dispositivos)
+    activos = sum(1 for d in dispositivos if d.get("activo"))
+    inactivos = total_disp - activos
+    porcentaje = round((activos * 100) / total_disp) if total_disp > 0 else 0
+    alertas = _evaluar_alertas_reales(dispositivos, lecturas)
+
+    return {
+        "total_dispositivos": f"{total_disp:02d}",
+        "dispositivos_activos": f"{activos:02d}",
+        "dispositivos_inactivos": f"{inactivos:02d}",
+        "porcentaje_activos": porcentaje,
+        "disp_subtitulo": disp_subtitulo,
+        "alertas_total": f"{len(alertas):02d}",
+        "alertas_lista": alertas[:5],
+        "cuentas_titulo": cuentas_titulo,
+        "cuentas_total": f"{cuentas_total:02d}",
+        "cuentas_subtitulo": cuentas_subtitulo,
+    }
+
+
+@app.get("/api/resumen-general")
+@requiere(*TODOS)
+def api_resumen_general():
+    return jsonify(resumen_general_vista())
+
+
 # Páginas
 
 @app.get("/master")
 @requiere("master")
 def panel_maestro():
-    return render_template("vistaResumenGeneral/master.html")
+    return render_template("vistaResumenGeneral/master.html", resumen=resumen_general_vista())
 
 
 @app.get("/master/administradores")
@@ -412,7 +566,7 @@ def gestion_dispositivos():
 @app.get("/admin")
 @requiere("administrador")
 def panel_administrador():
-    return render_template("vistaResumenGeneral/admin.html")
+    return render_template("vistaResumenGeneral/admin.html", resumen=resumen_general_vista())
 
 
 @app.get("/admin/usuarios")
@@ -430,13 +584,20 @@ def administracion_dispositivos():
 @app.get("/usuario")
 @requiere("usuario")
 def panel_usuario():
-    return render_template("vistaResumenGeneral/usuario.html")
+    return render_template("vistaResumenGeneral/usuario.html", resumen=resumen_general_vista())
 
 
 @app.get("/perfil")
 @requiere(*TODOS)
 def perfil():
     return render_template("vistaPerfil/perfil.html")
+
+
+from login_procesos import crear_blueprint_personas  # noqa: E402
+from procesos_mediciones import crear_blueprint_mediciones  # noqa: E402
+
+app.register_blueprint(crear_blueprint_personas())
+app.register_blueprint(crear_blueprint_mediciones())
 
 
 if __name__ == "__main__":

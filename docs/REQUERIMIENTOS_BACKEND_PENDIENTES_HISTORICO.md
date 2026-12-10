@@ -1,3 +1,7 @@
+# Documento histórico — requerimientos pendientes del backend
+
+> Documento del frontend independiente anterior. Se conserva como referencia; no describe el estado integrado actual. Consulta `CONTRATO_BACKEND.md` y `MAPA_FUNCIONALIDADES.md` para el contrato vigente.
+
 # Solicitud de operaciones pendientes para Backend General
 
 ## Objetivo

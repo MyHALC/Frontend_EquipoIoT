@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es" style="background-color: thistle">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema IoT - Verificando la aplicación</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/aplicacion_login.css') }}">
+</head>
+<body>
+
+    <div class="login-container app-login">
+
+        <h1>Login de aplicación</h1>
+        <p class="app-login-sub">
+            Antes de mostrar el sistema, este frontend se autentica ante el backend
+            como una aplicación registrada.
+        </p>
+
+        <p id="estadoGeneral" class="app-login-estado">Verificando la aplicación…</p>
+
+        <ol id="listaPasos" class="app-login-pasos"></ol>
+
+        <div id="resumen" class="app-login-resumen" hidden></div>
+
+        <button type="button" id="btnContinuar" hidden>Continuar</button>
+        <button type="button" id="btnReintentar" hidden>Reintentar</button>
+
+    </div>
+
+    <!-- Ruta a la que se regresa después del login (validada en el servidor). -->
+    <script>window.SIGUIENTE = {{ siguiente | tojson }};</script>
+    <script src="{{ url_for('static', filename='js/aplicacion_login.js') }}"></script>
+
+</body>
+</html>

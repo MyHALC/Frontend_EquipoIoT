@@ -38,17 +38,16 @@ from .protocolo import Protocolo
 
 TIPO = 'aplicacion'
 # Debe coincidir con seguridad/codigo_aplicacion.py del backend.
-VERSION_CODIGO = 'IoT-Hogar/codigo-aplicacion/v1'
+VERSION_CODIGO = 'IoT-Hogar/codigo-aplicacion/v2'
 
 
 def generar_codigo(llave, id_aplicacion, ahora=None):
-    """codigo_verificacion = "<emitido>.<nonce>.<firma>"; uno nuevo en cada login (el backend acepta cada nonce una vez)."""
+    """codigo_verificacion = "<emitido>.<firma>"; solo depende de la llave y la hora (el backend lo acepta 60 s)."""
     info = Protocolo.json([VERSION_CODIGO, Protocolo.servidor, int(id_aplicacion)])
     llave_codigo = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info).derive(llave)
     emitido = int(time.time() if ahora is None else ahora)
-    nonce = secrets.token_hex(16)
-    mensaje = Protocolo.json([int(id_aplicacion), emitido, nonce])
-    return f'{emitido}.{nonce}.{hmac.digest(llave_codigo, mensaje, hashlib.sha256).hex()}'
+    mensaje = Protocolo.json([int(id_aplicacion), emitido])
+    return f'{emitido}.{hmac.digest(llave_codigo, mensaje, hashlib.sha256).hex()}'
 
 
 class ProtocoloAplicacion(Protocolo):

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema IoT - Login de dispositivo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dispositivo.css') }}">
+</head>
+<body class="disp-fondo">
+
+    <div class="login-container disp-tarjeta">
+
+        <span class="disp-etiqueta">DISPOSITIVO IoT</span>
+        <h1>Login de dispositivo</h1>
+        <p class="disp-sub">
+            El dispositivo se autentica ante el backend con su propia llave antes de enviar datos.
+        </p>
+
+        <form id="formLogin">
+            <label for="idDispositivo">ID público del dispositivo:</label>
+            <input type="text" id="idDispositivo" inputmode="numeric" pattern="[0-9]+"
+                   placeholder="Ej. 3051847261" required autofocus>
+            <button type="submit">Iniciar sesión como dispositivo</button>
+        </form>
+
+        <p id="estadoGeneral" class="disp-estado" hidden></p>
+        <ol id="listaPasos" class="disp-pasos"></ol>
+        <div id="resumen" class="disp-resumen" hidden></div>
+
+        <button type="button" id="btnContinuar" hidden>Continuar</button>
+        <button type="button" id="btnReintentar" class="disp-secundario" hidden>Intentar con otro ID</button>
+
+        <p class="disp-enlace"><a href="/">Volver al inicio de sesión de personas</a></p>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dispositivo_login.js') }}"></script>
+
+</body>
+</html>

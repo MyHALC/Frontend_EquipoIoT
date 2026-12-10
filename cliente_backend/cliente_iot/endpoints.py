@@ -41,15 +41,17 @@ ENDPOINTS_ACCION = {
     "registrar_aplicacion": ("POST", "/api/aplicaciones/registro/", None),
     # /api/dispositivos
     "registrar_dispositivo": ("POST", "/api/dispositivos/registro/", None),
-    "dispositivo_por_id": ("POST", "/api/dispositivos/por-id", None),
-    "dispositivos_por_admin": ("POST", "/api/dispositivos/por-administrador", None),
+    # Lectura enviada por un dispositivo autenticado (solo sesiones de dispositivo).
+    "registrar_lectura": ("POST", "/api/dispositivos/lecturas/", {"dispositivo"}),
     # /api/instalacion
     "consultar_instalacion": ("POST", "/api/instalacion/", None),
     "actualizar_instalacion": ("PATCH", "/api/instalacion/", None),
     "actualizar_dispositivo": ("PATCH", "/api/dispositivos/{id_pub}", None),
     "estado_dispositivo": ("PATCH", "/api/dispositivos/{id_pub}/activo", None),
+    # Asignación de un dispositivo ya registrado a un usuario o a un administrador.
+    "asignar_dispositivo": ("POST", "/api/dispositivos/{id_pub}/asignar", None),
+    "asignaciones_dispositivo": ("POST", "/api/dispositivos/{id_pub}/asignaciones", None),
     # /api/registros-iot
-    "registrar_lectura": ("POST", "/api/registros-iot/", None),
     "ultima_lectura": ("POST", "/api/registros-iot/ultimo", None),
     "historial_lecturas": ("POST", "/api/registros-iot/historial", None),
     "resumen_lecturas": ("POST", "/api/registros-iot/resumen", None),
@@ -67,6 +69,7 @@ ENDPOINTS_USUARIO = {
     "sesion_actual": ("POST", "/api/usuarios/perfil/sesion/", "sesion_usuario"),
     "salir": ("POST", "/api/usuarios/perfil/sesion/cerrar/", "cerrar_sesion_usuario"),
     "consumo_info_disp": ("POST", "/api/usuarios/dispositivos/monitoreo/", "monitorear_dispositivos_usuario"),
+    "mis_dispositivos": ("POST", "/api/usuarios/dispositivos/", "dispositivos_usuario"),
 }
 # La foto del usuario va por PUT /api/usuarios/perfil/foto/ (acción cambiar_foto_usuario) con la
 # imagen en Base64 dentro del JSON: la envía BackendService.subir_foto, no comunicar().
@@ -80,6 +83,8 @@ SOLO_CANAL_GENERAL = (
     "obtener_foto",
     "consumo_info_disp",          # monitoreo de un administrador (el de usuario tiene ruta propia)
     "contrasena_inicial",         # contraseña provisional de un usuario
+    "dispositivo_por_id",         # el backend no tiene /api/dispositivos/por-id
+    "dispositivos_por_admin",     # el backend no tiene /api/dispositivos/por-administrador
 )
 
 

@@ -1,0 +1,81 @@
+{% extends "componentes/base.html" %}
+
+{% block titulo %}
+Mis dispositivos | Sistema IoT
+{% endblock %}
+
+{% block contenido %}
+    <section class="welcome">
+        <div>
+            <span class="eyebrow">MIS DISPOSITIVOS</span>
+            <h2>Dispositivos asignados a tu usuario</h2>
+            <p>
+                Consulta los dispositivos que un administrador te asignó, aunque todavía no envíen lecturas.
+            </p>
+        </div>
+    </section>
+    
+    <section class="panel-card management-panel" id="misDispositivos">
+        <div class="management-header">
+            <div>
+                <h2>Mis dispositivos asignados</h2>
+                <p>Dispositivos que un administrador te asignó, aunque todavía no envíen lecturas.</p>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th>ID público</th>
+                        <th>Estado</th>
+                        <th>Acciones</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaMisDispositivos">
+                    <tr><td colspan="5">Cargando…</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // GET /api/mis-dispositivos -> POST /api/usuarios/dispositivos/ (acción dispositivos_usuario).
+    (async function () {
+        const tabla = document.getElementById("tablaMisDispositivos");
+        try {
+            const lista = await api("/api/mis-dispositivos");
+            tabla.replaceChildren();
+            if (lista.length === 0) {
+                tabla.appendChild(filaVacia(5, "Todavía no tienes dispositivos asignados."));
+                return;
+            }
+            lista.forEach(d => {
+                const fila = document.createElement("tr");
+                fila.appendChild(celda(d.nombre));
+                fila.appendChild(celda(d.tipo));
+                fila.appendChild(celda(String(d.id)));
+                fila.appendChild(celdaEstado(d.estado));
+                const acciones = document.createElement("td");
+                const boton = document.createElement("button");
+                boton.type = "button";
+                boton.className = "table-button";
+                boton.textContent = "Mediciones";
+                boton.onclick = () => {
+                    window.location.href = `/monitoreo?dispositivo=${encodeURIComponent(d.id)}#mediciones`;
+                };
+                acciones.appendChild(boton);
+                fila.appendChild(acciones);
+                tabla.appendChild(fila);
+            });
+        } catch (error) {
+            tabla.replaceChildren(filaVacia(5, error.message));
+        }
+    })();
+</script>
+{% endblock %}

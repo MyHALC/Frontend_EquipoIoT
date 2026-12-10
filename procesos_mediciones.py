@@ -1,11 +1,5 @@
 #Monitoreo y mediciones de los dispositivos (mini backend Flask).
 
-#Solo consume endpoints del backend general; los cálculos (mínimo, promedio, alertas,
-#consumo) los hace el backend. Rutas del backend en cliente_backend/cliente_iot/endpoints.py.
-
-#Permisos (los decide el backend): un usuario solo ve los dispositivos que tiene asignados;
-#un administrador, en las mediciones, solo los dispositivos que él registró.
-
 from functools import wraps
 
 from flask import Blueprint, current_app, jsonify, render_template, request, session
@@ -73,7 +67,33 @@ def crear_blueprint_mediciones():
             accion, datos = validar_consulta(consulta, id_pub, request.get_json(silent=True))
         except EntradaInvalida as falla:
             return error(str(falla), 400)
+        if session.get("rol") == "usuario":
+            return historial_usuario(consulta, id_pub, datos)
         resultado, falla = consumir(accion, datos)
         return falla or jsonify(resultado)
 
     return bp
+
+
+def historial_usuario(consulta, id_pub, datos):
+
+    if consulta != "historial":
+        return error("Como usuario puedes ver el historial de tus dispositivos; el resumen, las alertas "
+                     "y el consumo los consulta un administrador.", 403)
+    peticion = {"id_pub_dispositivo": id_pub, "solo_ultimo": False,
+                "limite": min(datos.get("limite", 20), 100),
+                "desplazamiento": datos.get("desplazamiento", 0)}
+    for nombre in ("desde", "hasta"):
+        if nombre in datos:
+            peticion[nombre] = datos[nombre]
+    resultado, falla = consumir("consumo_info_disp", peticion)
+    if falla:
+        return falla
+    lecturas = resultado.get("datos", []) if isinstance(resultado, dict) else []
+    return jsonify({"id_cliente": id_pub, "total": len(lecturas),
+                    "desplazamiento": peticion["desplazamiento"],
+                    "hay_mas": len(lecturas) == peticion["limite"],
+                    "datos": [{"id": l.get("id_registro"), "id_cliente": id_pub,
+                               "fecha_generacion": l.get("fecha_generacion"),
+                               "fecha_recepcion": l.get("fecha_recepcion"),
+                               "payload": l.get("payload")} for l in lecturas]})

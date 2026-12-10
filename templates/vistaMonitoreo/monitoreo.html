@@ -80,9 +80,12 @@ Monitoreo | Sistema IoT
 
             <div class="mediciones-pestanas" role="tablist">
                 <button type="button" class="tab-consulta activa" data-consulta="historial">Historial</button>
+                {% if cuenta_sesion and cuenta_sesion.rol != "usuario" %}
+                <!-- Resumen, alertas y consumo: el backend solo los permite a administradores. -->
                 <button type="button" class="tab-consulta" data-consulta="resumen">Resumen</button>
                 <button type="button" class="tab-consulta" data-consulta="alertas" id="pestanaAlertas">Alertas</button>
                 <button type="button" class="tab-consulta" data-consulta="consumo">Consumo</button>
+                {% endif %}
             </div>
 
             <div class="mediciones-campos">

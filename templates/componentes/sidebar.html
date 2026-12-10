@@ -37,7 +37,7 @@
 
         {% if cuenta_sesion.rol == "master" %}
 
-            <a class="nav-link"
+            <a class="nav-link {% if request.endpoint == 'panel_maestro' %}active{% endif %}"
                href="{{ url_for('panel_maestro') }}">
                 ▦ Resumen general
             </a>
@@ -54,7 +54,7 @@
 
         {% elif cuenta_sesion.rol == "administrador" %}
 
-            <a class="nav-link"
+            <a class="nav-link {% if request.endpoint == 'panel_administrador' %}active{% endif %}"
                href="{{ url_for('panel_administrador') }}">
                 ▦ Resumen general
             </a>
@@ -71,7 +71,7 @@
 
         {% elif cuenta_sesion.rol == "usuario" %}
 
-            <a class="nav-link"
+            <a class="nav-link {% if request.endpoint == 'panel_usuario' %}active{% endif %}"
                href="{{ url_for('panel_usuario') }}">
                 ▦ Mi panel
             </a>
@@ -88,6 +88,12 @@
 
         {% endif %}
 
+        {% if cuenta_sesion.rol in ["usuario"] %}
+            <a class="nav-link {% if request.endpoint == 'vista_mis_dispositivos' %}active{% endif %}"
+               href="{{ url_for('vista_mis_dispositivos') }}">
+                ▣ Mis dispositivos
+            </a>
+        {% endif %}
 
         <!-- REGISTRO -->
         {% if cuenta_sesion.rol in ["master", "administrador"] %}
@@ -96,31 +102,36 @@
 
             {% if cuenta_sesion.rol == "master" %}
 
-                <a class="nav-link"
+                <a class="nav-link {% if request.endpoint == 'gestion_administradores' %}active{% endif %}"
                    href="{{ url_for('gestion_administradores') }}">
                     ♙ Administradores
                 </a>
 
-                <a class="nav-link"
+                <a class="nav-link {% if request.endpoint == 'gestion_usuarios' %}active{% endif %}"
                    href="{{ url_for('gestion_usuarios') }}">
                     ♧ Usuarios
                 </a>
 
-                <a class="nav-link"
+                <a class="nav-link {% if request.endpoint == 'gestion_dispositivos' %}active{% endif %}"
                    href="{{ url_for('gestion_dispositivos') }}">
                     ▣ Dispositivos
+                </a>
+
+                <a class="nav-link {% if request.endpoint == 'gestion_aplicaciones' %}active{% endif %}"
+                   href="{{ url_for('gestion_aplicaciones') }}">
+                    ⧉ Aplicaciones
                 </a>
 
             {% endif %}
 
             {% if cuenta_sesion.rol == "administrador" %}
 
-                <a class="nav-link"
+                <a class="nav-link {% if request.endpoint == 'administracion_usuarios' %}active{% endif %}"
                    href="{{ url_for('administracion_usuarios') }}">
                     ♧ Usuarios
                 </a>
 
-                <a class="nav-link"
+                <a class="nav-link {% if request.endpoint == 'administracion_dispositivos' %}active{% endif %}"
                    href="{{ url_for('administracion_dispositivos') }}">
                     ▣ Dispositivos
                 </a>

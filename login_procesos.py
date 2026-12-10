@@ -1,7 +1,5 @@
 #Procesos de login del frontend (mini backend Flask), separados por entidad.
-
-#El navegador ve UN solo formulario, pero por dentro cada entidad tiene su propio proceso
-#y su propio endpoint. login.js 
+#El navegador ve UN solo formulario, pero por dentro cada entidad tiene su propio proceso y su propio endpoint. login.js 
 #Las rutas del backend están en cliente_backend/cliente_iot/endpoints.py.
 #El mini backend no decide permisos: valida formatos, consume endpoints y guarda la sesión.
 #El backend general vuelve a comprobar el rol en cada petición cifrada.
@@ -269,7 +267,10 @@ def crear_blueprint_personas():
     #Login de administrador
     @bp.post("/api/administradores/login/")
     def login_administrador():
-        return proceso_login_persona("administrador", "perfil_administrador", salida_login_administrador)
+        # "perfil" y "perfil_administrador" devuelven lo mismo (perfil público + foto), pero con la
+        # contraseña provisional el backend solo permite "perfil", "contrasena_inicial", "sesion_actual"
+        # y "salir". Con "perfil" un administrador recién creado puede entrar y cambiar su contraseña.
+        return proceso_login_persona("administrador", "perfil", salida_login_administrador)
 
     #Petición de login máster
     @bp.post("/api/master/login/")

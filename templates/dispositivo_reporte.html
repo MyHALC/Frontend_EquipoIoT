@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema IoT - Reporte del dispositivo</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/dispositivo.css') }}">
+</head>
+<body class="disp-fondo">
+
+    <div class="login-container disp-tarjeta">
+
+        <span class="disp-etiqueta">DISPOSITIVO {{ id_dispositivo or "" }}</span>
+        <h1>Enviar reporte</h1>
+        <p class="disp-sub">
+            Sesión de dispositivo activa. La lectura viaja cifrada al backend y se guarda en MongoDB.
+        </p>
+
+        <form id="formLectura">
+            <label for="temperatura">Temperatura (°C):</label>
+            <input type="number" id="temperatura" step="0.1" placeholder="Ej. 24.5">
+
+            <label for="humedad">Humedad (%):</label>
+            <input type="number" id="humedad" step="0.1" min="0" max="100" placeholder="Ej. 48">
+
+            <label for="campoExtra">Otro valor (opcional):</label>
+            <div class="disp-fila">
+                <input type="text" id="campoExtra" maxlength="50" placeholder="Nombre, ej. bateria">
+                <input type="number" id="valorExtra" step="any" placeholder="Valor, ej. 87">
+            </div>
+
+            <button type="submit">Enviar lectura</button>
+        </form>
+
+        <div id="resultado" class="disp-resumen" hidden></div>
+
+        <ul id="historial" class="disp-historial"></ul>
+
+        <button type="button" id="btnSalir" class="disp-secundario">Cerrar sesión del dispositivo</button>
+
+    </div>
+
+    <script src="{{ url_for('static', filename='js/dispositivo_reporte.js') }}"></script>
+
+</body>
+</html>

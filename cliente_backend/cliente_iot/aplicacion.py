@@ -1,3 +1,22 @@
+"""Parte de Karen (front): el front se autentica como APLICACIÓN registrada y conserva esa sesión.
+
+Archivo nuevo: no cambia cliente.py, protocolo.py ni almacen_llaves.py; solo los reutiliza.
+
+Flujo (el mismo que verifica el backend en verificador_aplicaciones.verificar):
+  1. Lee la identidad de la aplicación (id_pub + llave) del almacén local de aplicaciones.
+  2. Pide /api/autenticacion/configuracion/ y, si el modo es reto, /api/aplicaciones/reto/.
+  3. Genera un codigo_verificacion NUEVO y lo mete dentro del login cifrado (y firmado en modo HMAC).
+  4. POST /api/aplicaciones/login/ -> el backend llama a verificar(id_aplicacion, codigo_verificacion);
+     si es válido entrega una sesión de 4 horas cifrada con la llave de la aplicación.
+  5. Las peticiones van cifradas con la llave de sesión a /api/comunicacion/ (las abre el módulo de Luis).
+  6. Reintegración: si la sesión está por vencer o el backend responde 401, vuelve a iniciar sesión
+     con un código nuevo (el backend lo verifica otra vez).
+
+Configuración (.env del front):
+  APLICACION_ID   id_pub de la aplicación que registró el máster.
+  IOT_CLIENTE_DIR (opcional) carpeta del almacén; la identidad se busca en IOT_CLIENTE_DIR/aplicacion.
+                  Sin ella se usa <front>/privado_aplicaciones_iot2 (copia de la carpeta del backend).
+"""
 import hashlib
 import logging
 import hmac
@@ -20,19 +39,18 @@ from .cifrado import decodificar
 from .protocolo import Protocolo
 
 TIPO = 'aplicacion'
-registro = logging.getLogger('consumo_backend')
 # Debe coincidir con seguridad/codigo_aplicacion.py del backend.
-VERSION_CODIGO = 'IoT-Hogar/codigo-aplicacion/v1'
+VERSION_CODIGO = 'IoT-Hogar/codigo-aplicacion/v2'
 
 
 def generar_codigo(llave, id_aplicacion, ahora=None):
-    """codigo_verificacion = "<emitido>.<nonce>.<firma>"; uno nuevo en cada login (el backend acepta cada nonce una vez)."""
+    """codigo_verificacion = "<emitido>.<firma>"; solo depende de la llave y la hora (el backend lo acepta 60 s)."""
     info = Protocolo.json([VERSION_CODIGO, Protocolo.servidor, int(id_aplicacion)])
     llave_codigo = HKDF(algorithm=hashes.SHA256(), length=32, salt=None, info=info).derive(llave)
     emitido = int(time.time() if ahora is None else ahora)
-    nonce = secrets.token_hex(16)
-    mensaje = Protocolo.json([int(id_aplicacion), emitido, nonce])
-    return f'{emitido}.{nonce}.{hmac.digest(llave_codigo, mensaje, hashlib.sha256).hex()}'
+    mensaje = Protocolo.json([int(id_aplicacion), emitido])
+    return f'{emitido}.{hmac.digest(llave_codigo, mensaje, hashlib.sha256).hex()}'
+registro = logging.getLogger('consumo_backend')
 
 
 class ProtocoloAplicacion(Protocolo):
@@ -87,7 +105,6 @@ class SesionAplicacion:
         self._hilo = None
         self.ultimo_error = None
 
-    # HTTP
     def _http(self, ruta, datos=None, metodo='POST'):
         """Devuelve (estado_http, cuerpo); conserva el código para distinguir el 401."""
         cuerpo = Protocolo.json(datos) if datos is not None else None

@@ -119,6 +119,16 @@ Registro Dispositivos | Sistema IoT
                     required
                 >
 
+                <!-- Asignación al registrar: a un usuario o (solo máster) a un administrador. -->
+                <div id="bloqueAsignacion">
+                    <label for="cuentaAsignada">Asignar a (opcional)</label>
+                    <select id="cuentaAsignada" class="selector-cuentas">
+                        <option value="">Sin asignar</option>
+                    </select>
+                    <small id="avisoAsignacion" class="form-hint">
+                        La cuenta elegida verá este dispositivo en su monitoreo.
+                    </small>
+                </div>
 
                 <div class="form-actions">
                     <button type="button" class="secondary-button"
@@ -131,6 +141,51 @@ Registro Dispositivos | Sistema IoT
                     </button>
                 </div>
 
+            </form>
+
+        </section>
+    </div>
+
+    <!-- Asignar un dispositivo ya registrado -->
+
+    <div class="form-overlay" id="modalAsignar">
+        <section class="form-modal">
+
+            <div class="management-header">
+                <div>
+                    <h2>Asignar dispositivo</h2>
+                    <p id="descripcionAsignar">Elige la cuenta que podrá ver este dispositivo.</p>
+                </div>
+
+                <button type="button" class="close-form" id="cerrarAsignar">
+                    ×
+                </button>
+            </div>
+
+            <label>Asignado actualmente a</label>
+            <ul id="listaAsignaciones" class="assignment-list">
+                <li>Cargando…</li>
+            </ul>
+
+            <form id="formAsignar">
+                <label for="cuentaAsignar">Asignar a</label>
+                <select id="cuentaAsignar" class="selector-cuentas" required>
+                    <option value="">Elige una cuenta</option>
+                </select>
+                <small class="form-hint">
+                    Usuarios: ven sus lecturas en Monitoreo. Administradores (solo máster):
+                    lo ven en su inventario y en sus mediciones.
+                </small>
+
+                <div class="form-actions">
+                    <button type="button" class="secondary-button" id="cancelarAsignar">
+                        Cerrar
+                    </button>
+
+                    <button type="submit" class="primary-button">
+                        Asignar
+                    </button>
+                </div>
             </form>
 
         </section>

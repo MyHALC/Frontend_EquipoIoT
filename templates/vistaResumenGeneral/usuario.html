@@ -19,7 +19,7 @@ Usuario | Sistema IoT
         <div class="section-heading">
             <div>
                 <h2>Estado del sistema</h2>
-                <p>Indicadores de demostración</p>
+                <p>Indicadores en tiempo real</p>
             </div>
         </div>
 
@@ -27,29 +27,29 @@ Usuario | Sistema IoT
             <article class="stat-card">
                 <span class="stat-icon green">▣</span>
                 <p>Dispositivos registrados</p>
-                <strong>12</strong>
-                <small>Inventario de demostración</small>
+                <strong>{{ resumen.total_dispositivos }}</strong>
+                <small>{{ resumen.disp_subtitulo }}</small>
             </article>
 
             <article class="stat-card">
                 <span class="stat-icon blue">◉</span>
                 <p>Dispositivos activos</p>
-                <strong>08</strong>
-                <small>Estado de demostración</small>
+                <strong>{{ resumen.dispositivos_activos }}</strong>
+                <small>{{ resumen.porcentaje_activos }} % en línea</small>
             </article>
 
             <article class="stat-card">
                 <span class="stat-icon orange">⚠</span>
                 <p>Alertas pendientes</p>
-                <strong>03</strong>
-                <small>Alertas de ejemplo</small>
+                <strong>{{ resumen.alertas_total }}</strong>
+                <small>Detectadas en lecturas y estado</small>
             </article>
 
             <article class="stat-card">
                 <span class="stat-icon purple">♙</span>
-                <p>Cuentas registradas</p>
-                <strong>15</strong>
-                <small>Usuarios y administradores</small>
+                <p>{{ resumen.cuentas_titulo }}</p>
+                <strong>{{ resumen.cuentas_total }}</strong>
+                <small>{{ resumen.cuentas_subtitulo }}</small>
             </article>
         </div>
     </section>
@@ -60,37 +60,32 @@ Usuario | Sistema IoT
             <div class="section-heading">
                 <div>
                     <h2>Alertas recientes</h2>
-                    <p>Eventos de ejemplo</p>
+                    <p>Eventos detectados en tus dispositivos</p>
                 </div>
-                <a href="#alertas">Ver todas</a>
+                <a href="{{ url_for('mediciones.vista_monitoreo') }}#alertas">Ver todas</a>
             </div>
 
-            <div class="alert-item">
-                <span class="alert-indicator danger"></span>
-                <div>
-                    <strong>Temperatura elevada</strong>
-                    <p>Zona de monitoreo Norte · 38 °C</p>
+            {% if resumen.alertas_lista %}
+                {% for alerta in resumen.alertas_lista %}
+                <div class="alert-item">
+                    <span class="alert-indicator {{ alerta.clase }}"></span>
+                    <div>
+                        <strong>{{ alerta.titulo }}</strong>
+                        <p>{{ alerta.detalle }}</p>
+                    </div>
+                    <span class="tag {{ alerta.clase }}-tag">{{ alerta.nivel }}</span>
                 </div>
-                <span class="tag danger-tag">Alta</span>
-            </div>
-
-            <div class="alert-item">
-                <span class="alert-indicator warning"></span>
-                <div>
-                    <strong>Humedad baja</strong>
-                    <p>Zona de monitoreo Centro · 24 %</p>
+                {% endfor %}
+            {% else %}
+                <div class="alert-item">
+                    <span class="alert-indicator" style="background:#42905e;"></span>
+                    <div>
+                        <strong>Sin alertas pendientes</strong>
+                        <p>Todos los dispositivos y lecturas recientes están en rango normal.</p>
+                    </div>
+                    <span class="tag" style="background:#e9f6ee;color:#276749;">Normal</span>
                 </div>
-                <span class="tag warning-tag">Media</span>
-            </div>
-
-            <div class="alert-item">
-                <span class="alert-indicator danger"></span>
-                <div>
-                    <strong>Dispositivo sin conexión</strong>
-                    <p>Dispositivo FW-008</p>
-                </div>
-                <span class="tag danger-tag">Alta</span>
-            </div>
+            {% endif %}
         </article>
 
         <article class="panel-card" id="dispositivos">
@@ -99,24 +94,24 @@ Usuario | Sistema IoT
                     <h2>Dispositivos</h2>
                     <p>Resumen de conectividad</p>
                 </div>
-                <a href="#dispositivos">Consultar</a>
+                <a href="{{ url_for('mediciones.vista_monitoreo') }}">Consultar</a>
             </div>
 
             <div class="device-summary">
                 <div class="device-number">
-                    <strong>08</strong>
+                    <strong>{{ resumen.dispositivos_activos }}</strong>
                     <span>Activos</span>
                 </div>
                 <div class="device-number">
-                    <strong>04</strong>
+                    <strong>{{ resumen.dispositivos_inactivos }}</strong>
                     <span>Inactivos</span>
                 </div>
             </div>
 
             <div class="progress-track">
-                <div class="progress-value"></div>
+                <div class="progress-value" style="width: {{ resumen.porcentaje_activos }}%;"></div>
             </div>
-            <small class="muted">67 % de dispositivos activos (ejemplo)</small>
+            <small class="muted">{{ resumen.porcentaje_activos }} % de dispositivos activos</small>
         </article>
 
     </section>

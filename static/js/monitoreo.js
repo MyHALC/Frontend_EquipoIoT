@@ -116,7 +116,7 @@
             const tdAccion = document.createElement("td");
             const boton = elemento("button", "table-button", "Ver mediciones");
             boton.type = "button";
-            boton.onclick = () => elegirDispositivo(l.id_pub_dispositivo);
+            boton.onclick = () => elegirDispositivo(l.id_pub_dispositivo, l.payload);
             tdAccion.appendChild(boton);
             fila.appendChild(tdAccion);
             tabla.appendChild(fila);
@@ -126,15 +126,38 @@
             opcion.label = `${l.nombre} (${l.tipo_disp})`;
             lista.appendChild(opcion);
         });
+
+        // Precargar solo el primer ID de dispositivo si aún no se eligió uno (sin autorrellenar Campo)
+        if (!porId("dispositivoId").value && lecturas.length > 0) {
+            porId("dispositivoId").value = lecturas[0].id_pub_dispositivo;
+            if (consulta === "alertas") {
+                mostrarGuiaAlertas();
+            }
+        }
+    }
+
+    function mostrarGuiaAlertas() {
+        const id = porId("dispositivoId").value;
+        mensaje(
+            id
+                ? `Dispositivo ${id} listo. Escribe el campo del payload (ej. temperatura) y un Mínimo y/o Máximo, luego pulsa Consultar.`
+                : "Elige un dispositivo, escribe el campo (ej. temperatura) y un Mínimo y/o Máximo, luego pulsa Consultar."
+        );
     }
 
     function elegirDispositivo(id) {
         porId("dispositivoId").value = id;
         porId("mediciones").scrollIntoView({ behavior: "smooth" });
+        if (consulta === "alertas") {
+            mostrarGuiaAlertas();
+        } else {
+            mensaje(`Dispositivo ${id} seleccionado. Elige la pestaña, llena los filtros y pulsa Consultar.`);
+        }
     }
 
     //pestañas de consulta
     function elegirConsulta(nueva) {
+        const anterior = consulta;
         consulta = nueva;
         document.querySelectorAll(".tab-consulta").forEach(b => {
             b.classList.toggle("activa", b.dataset.consulta === nueva);
@@ -143,12 +166,21 @@
         document.querySelectorAll("[data-para]").forEach(el => {
             el.hidden = !el.dataset.para.split(" ").includes(nueva);
         });
-        if (nueva === "consumo" && !porId("campo").value) {
-            porId("campo").placeholder = "consumo_kwh (por defecto)";
+        const campoInput = porId("campo");
+        if (nueva === "consumo" && anterior !== "consumo") {
+            campoInput.value = "";
+        } else if (anterior === "consumo" && nueva !== "consumo") {
+            campoInput.value = "";
+        }
+        if (nueva === "consumo") {
+            campoInput.placeholder = "consumo_kwh (por defecto)";
         } else {
-            porId("campo").placeholder = "Ej. temperatura";
+            campoInput.placeholder = "Ej. temperatura";
         }
         resultado.replaceChildren();
+        if (nueva === "alertas") {
+            mostrarGuiaAlertas();
+        }
     }
 
     document.querySelectorAll(".tab-consulta").forEach(b => {
@@ -184,8 +216,7 @@
         return cuerpo;
     }
 
-    formulario.addEventListener("submit", async evento => {
-        evento.preventDefault();
+    async function consultarMediciones() {
         const id = porId("dispositivoId").value;
         if (!id) {
             mensaje("Escribe el ID público del dispositivo.", true);
@@ -204,6 +235,11 @@
         } finally {
             botonConsultar.disabled = false;
         }
+    }
+
+    formulario.addEventListener("submit", async evento => {
+        evento.preventDefault();
+        await consultarMediciones();
     });
 
     //mostrar resultados
@@ -274,14 +310,67 @@
     // arranque
     porId("recargarMonitoreo").onclick = cargarMonitoreo;
 
+    function actualizarMenuLateral(esAlertas) {
+        const linkMonitoreo = document.querySelector('.sidebar a.nav-link[href$="/monitoreo"]');
+        const linkAlertas = document.querySelector('.sidebar a.nav-link[href$="/monitoreo#alertas"]');
+        if (linkMonitoreo) linkMonitoreo.classList.toggle("active", !esAlertas);
+        if (linkAlertas) linkAlertas.classList.toggle("active", esAlertas);
+    }
+
+    function abrirSeccionAlertas() {
+        actualizarMenuLateral(true);
+        elegirConsulta("alertas");
+        porId("mediciones").scrollIntoView({ behavior: "smooth" });
+        const minInput = porId("minimo");
+        if (minInput) minInput.focus({ preventScroll: true });
+    }
+
+    function abrirSeccionMonitoreo() {
+        actualizarMenuLateral(false);
+        elegirConsulta("historial");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function aplicarHash() {
+        if (window.location.hash === "#alertas") {
+            abrirSeccionAlertas();
+        } else {
+            actualizarMenuLateral(false);
+        }
+    }
+
+    window.addEventListener("hashchange", aplicarHash);
+
+    const linkAlertasNav = document.querySelector('.sidebar a.nav-link[href$="/monitoreo#alertas"]');
+    if (linkAlertasNav) {
+        linkAlertasNav.addEventListener("click", evento => {
+            evento.preventDefault();
+            if (window.location.hash !== "#alertas") {
+                history.replaceState(null, "", "/monitoreo#alertas");
+            }
+            abrirSeccionAlertas();
+        });
+    }
+
+    const linkMonitoreoNav = document.querySelector('.sidebar a.nav-link[href$="/monitoreo"]');
+    if (linkMonitoreoNav) {
+        linkMonitoreoNav.addEventListener("click", evento => {
+            evento.preventDefault();
+            if (window.location.hash) {
+                history.replaceState(null, "", "/monitoreo");
+            }
+            abrirSeccionMonitoreo();
+        });
+    }
+
     const parametros = new URLSearchParams(window.location.search);
     if (parametros.get("dispositivo")) {
         porId("dispositivoId").value = parametros.get("dispositivo");
     }
     if (window.location.hash === "#alertas") {
-        elegirConsulta("alertas");
-        porId("mediciones").scrollIntoView();
+        abrirSeccionAlertas();
     } else {
+        actualizarMenuLateral(false);
         elegirConsulta("historial");
     }
     cargarMonitoreo();

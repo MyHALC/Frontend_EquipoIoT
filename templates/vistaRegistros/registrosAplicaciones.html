@@ -1,0 +1,120 @@
+{% extends "componentes/base.html" %}
+
+{% block titulo %}
+Registro Aplicaciones | Sistema IoT
+{% endblock %}
+
+{% block contenido %}
+    <section class="welcome">
+        <div>
+            <span class="eyebrow">GESTIÓN DE APLICACIONES</span>
+            <h2>Aplicaciones del ecosistema</h2>
+            <p>
+                El administrador master da de alta las aplicaciones (frontends) que pueden
+                autenticarse ante el backend con su propia llave.
+            </p>
+        </div>
+    </section>
+
+    <section class="panel-card management-panel">
+
+        <div class="management-header">
+            <div>
+                <h2>Aplicaciones registradas en esta sesión</h2>
+                <p>
+                    El backend no tiene un endpoint para listarlas; aquí se muestran las que
+                    registras desde esta pantalla.
+                </p>
+            </div>
+
+            <button class="primary-button" id="abrirFormulario">
+                Registrar aplicación
+            </button>
+        </div>
+
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Tipo</th>
+                        <th>Origen CORS</th>
+                        <th>APLICACION_ID</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+
+                <tbody id="tablaAplicaciones">
+                </tbody>
+            </table>
+        </div>
+
+        <p class="verification-info">
+            Para usar una aplicación nueva: copia su <strong>APLICACION_ID</strong> al
+            <code>.env</code> del frontend. Su llave ya está en la carpeta compartida
+            <code>IOT_CLIENTE_DIR</code>. Al arrancar con <code>python app_aplicacion.py</code> se verá
+            la pantalla con los pasos de su autenticación.
+        </p>
+
+    </section>
+
+    <!-- Formulario de registro -->
+
+    <div class="form-overlay" id="modalRegistro">
+        <section class="form-modal">
+
+            <div class="management-header">
+                <div>
+                    <h2>Registrar aplicación</h2>
+                    <p>Solo el administrador master puede dar de alta aplicaciones.</p>
+                </div>
+
+                <button type="button" class="close-form" id="cerrarFormulario">
+                    ×
+                </button>
+            </div>
+
+            <form id="formAplicacion">
+
+                <label for="nombreAplicacion">Nombre de la aplicación</label>
+                <input
+                    type="text"
+                    id="nombreAplicacion"
+                    placeholder="Ej. Frontend IoT" maxlength="50"
+                    required
+                >
+
+                <label for="tipoAplicacion">Tipo de aplicación</label>
+                <select id="tipoAplicacion" required>
+                    <option value="users">users · para usuarios</option>
+                    <option value="admin">admin · para administradores</option>
+                </select>
+
+                <label for="origenAplicacion">Origen CORS (opcional)</label>
+                <input
+                    type="url"
+                    id="origenAplicacion"
+                    placeholder="Ej. http://127.0.0.1:5000" maxlength="150"
+                >
+                <small class="form-hint">Dirección desde la que el navegador usará esta aplicación.</small>
+
+                <div class="form-actions">
+                    <button type="button" class="secondary-button" id="cancelarFormulario">
+                        Cancelar
+                    </button>
+
+                    <button type="submit" class="primary-button">
+                        Registrar
+                    </button>
+                </div>
+
+            </form>
+
+        </section>
+    </div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/aplicaciones.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,112 @@
+/* Vistas del dispositivo: /dispositivo/login y /dispositivo/reporte. */
+
+body.disp-fondo {
+    background-color: #d9e8e6;
+}
+
+.login-container.disp-tarjeta {
+    width: 480px;
+    border-top: 6px solid #2f7d74;
+}
+
+.disp-etiqueta {
+    display: block;
+    text-align: center;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    color: #2f7d74;
+    margin-bottom: 6px;
+}
+
+.disp-tarjeta h1 {
+    margin-bottom: 8px;
+}
+
+.disp-sub {
+    margin-top: 0;
+    color: #555;
+    font-size: 14px;
+    text-align: center;
+}
+
+.disp-tarjeta button {
+    background-color: #2f7d74;
+}
+
+.disp-tarjeta button:hover {
+    background-color: #25645d;
+}
+
+.disp-tarjeta button.disp-secundario {
+    background-color: #e3efed;
+    color: #25645d;
+}
+
+.disp-tarjeta input:focus {
+    outline: 2px solid #8cc3bc;
+    border-color: #2f7d74;
+}
+
+.disp-estado {
+    font-weight: bold;
+    text-align: center;
+    margin-top: 22px;
+}
+
+.disp-pasos {
+    padding-left: 22px;
+    font-size: 14px;
+}
+
+.disp-pasos li {
+    margin-bottom: 8px;
+    line-height: 1.35;
+}
+
+.disp-pasos .endpoint {
+    display: block;
+    font-family: Consolas, monospace;
+    font-size: 12px;
+    color: #555;
+}
+
+.disp-pasos .ok {
+    color: #1b7f3a;
+}
+
+.disp-pasos .falla {
+    color: #b3261e;
+}
+
+.disp-resumen {
+    background: #eef6f5;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 14px 0 0;
+    font-size: 14px;
+}
+
+.disp-fila {
+    display: flex;
+    gap: 8px;
+}
+
+.disp-historial {
+    list-style: none;
+    padding: 0;
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: #555;
+}
+
+.disp-historial li {
+    padding: 6px 0;
+    border-bottom: 1px solid #e3efed;
+}
+
+.disp-enlace {
+    text-align: center;
+    font-size: 13px;
+    margin-top: 20px;
+}
